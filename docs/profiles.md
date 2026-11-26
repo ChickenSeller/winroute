@@ -4,7 +4,9 @@ description: 新建、切换、导入和导出配置文件，以及与 Proxifier
 
 # 配置文件
 
-代理、代理链、规则、域名解析和高级选项均保存在配置文件中。配置文件格式与 Proxifier 的 `.ppx` 相同，存放于 `%APPDATA%\WinRoute\Profiles`。
+代理、代理链、规则、域名解析和高级选项均保存在配置文件中。WinRoute 使用自有的 YAML 格式（`.yml`），存放于 `%APPDATA%\WinRoute\Profiles`；与 Proxifier 相同的 `.ppx` 格式仅用于导入和导出。
+
+从旧版本（0.14 及更早）升级时，原有的 `.ppx` 配置会在首次启动时自动转换为 `.yml`，并将域名解析设置重置为安全的默认值；原 `.ppx` 文件保留作备份。
 
 ## 文件菜单
 
@@ -14,8 +16,9 @@ description: 新建、切换、导入和导出配置文件，以及与 Proxifier
 | 加载配置文件 | 切换到其他配置文件，立即生效 |
 | 配置文件另存为... | 将当前配置另存为新文件 |
 | 管理配置文件... | 在资源管理器中打开配置文件夹，可重命名或删除配置文件 |
-| 导入配置文件... | 从 `.ppx` 文件导入，包括 Proxifier 导出的配置 |
-| 导出配置文件... | 导出为 `.ppx` 文件，供其他计算机或 Proxifier 使用 |
+| 导入配置文件... | 从 `.yml` 或 `.ppx` 文件导入（按扩展名自动识别），包括 Proxifier 导出的配置 |
+| 导出配置文件... | 导出为 `.yml`（默认）或 `.ppx` 文件，供其他计算机或 Proxifier 使用 |
+| 初始化配置... | 删除所有配置文件，以干净的默认配置重启 WinRoute；出现异常时可据此一键恢复 |
 | 开机自动启动 | 登录 Windows 时自动启动 WinRoute |
 | 关闭 WinRoute 窗口 | 隐藏主窗口，WinRoute 在系统托盘中继续运行 |
 | 退出 | 退出 WinRoute 并停止拦截 |
@@ -24,7 +27,7 @@ description: 新建、切换、导入和导出配置文件，以及与 Proxifier
 
 ## 与 Proxifier 的兼容性
 
-- WinRoute 首次启动时自动导入 Proxifier 4 的默认配置。
+- WinRoute 首次启动时，若发现 Proxifier 4 的默认配置，会询问是否导入。
 - 规则网卡等 Proxifier 4 的设置可相互读取。
 - Proxifier 以“basic”方式加密的密码无法解密，导入后须重新输入。
 

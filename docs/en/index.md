@@ -6,7 +6,7 @@ description: What WinRoute does, its main features and system requirements.
 
 WinRoute is a network proxy tool for Windows. It takes over the network connections of applications at the system level and, according to rules you define, sends each connection directly, through a proxy server or proxy chain, or blocks it. Applications need no proxy support and no configuration of their own.
 
-WinRoute works the same way as Proxifier and uses the same `.ppx` profile format, so Proxifier profiles can be imported directly.
+WinRoute works the same way as Proxifier and is compatible with its `.ppx` profile format, so Proxifier profiles can be imported directly.
 
 ## Main features
 

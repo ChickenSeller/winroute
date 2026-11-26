@@ -6,7 +6,7 @@ description: WinRoute 的用途、主要功能和系统要求。
 
 WinRoute 是一款 Windows 网络代理工具。它在系统层面接管应用程序的网络连接，并根据用户设定的规则，将每个连接直接发送、经代理服务器或代理链转发，或予以阻止。应用程序本身无需支持代理，也无需进行任何设置。
 
-WinRoute 的功能和操作方式与 Proxifier 一致，配置文件采用相同的 `.ppx` 格式，可直接导入 Proxifier 的配置。
+WinRoute 的功能和操作方式与 Proxifier 一致，并兼容 Proxifier 的 `.ppx` 配置格式，可直接导入 Proxifier 的配置。
 
 ## 主要功能
 

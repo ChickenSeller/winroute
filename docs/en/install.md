@@ -54,4 +54,4 @@ Uninstall WinRoute from **Settings > Apps** in Windows. The uninstaller:
 
 1. removes the autostart task;
 2. stops and removes the network driver;
-3. asks whether to delete profiles, settings and logs (they are kept in a silent uninstallation).
+3. asks whether to keep profiles, settings and logs (kept by default; deleted only if you choose No, and kept in a silent uninstallation).

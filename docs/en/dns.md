@@ -10,7 +10,9 @@ Menu: **Profile > Name Resolution...**, or **Name Resolution** on the toolbar.
 
 ## Resolution modes
 
-### Detect DNS settings automatically (default)
+A new profile leaves both options below unchecked, so all host names are resolved locally; enable one of them as needed.
+
+### Detect DNS settings automatically
 
 Host names are resolved locally while local DNS is available. When local DNS is not available, they are resolved by the proxy server instead. WinRoute checks local DNS every 60 seconds, and again at once when the network changes (an adapter connects or disconnects, or its IP addresses change). The status bar and the log show which mode is in use.
 

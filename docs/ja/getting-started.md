@@ -11,7 +11,7 @@ description: WinRoute のインストール、プロキシサーバーの追加�
 インストールが完了したら WinRoute を起動します。管理者権限が必要なため、起動時に Windows のユーザーアカウント制御の確認が表示されます。
 
 ::: tip Proxifier からの移行
-初回起動時に、WinRoute は `%APPDATA%\Proxifier4\Profiles\Default.ppx` を自動的にインポートするため、既存のプロキシとルールをそのまま使用できます。Proxifier と WinRoute はどちらもネットワーク接続を捕捉するため、同時に実行しないでください。
+初回起動時に `%APPDATA%\Proxifier4\Profiles\Default.ppx` が見つかると、WinRoute はインポートするかどうかを確認します。インポートすれば、既存のプロキシとルールをそのまま使用できます。Proxifier と WinRoute はどちらもネットワーク接続を捕捉するため、同時に実行しないでください。
 :::
 
 ## 2. プロキシサーバーの追加

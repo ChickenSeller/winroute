@@ -11,7 +11,7 @@ description: 安装 WinRoute，添加代理服务器并创建规则。
 安装完成后启动 WinRoute。程序需要管理员权限，启动时 Windows 会显示用户账户控制提示。
 
 ::: tip 从 Proxifier 迁移
-首次启动时，WinRoute 会自动导入 `%APPDATA%\Proxifier4\Profiles\Default.ppx`，原有的代理和规则可直接使用。Proxifier 与 WinRoute 均会拦截网络连接，请勿同时运行。
+首次启动时，若发现 `%APPDATA%\Proxifier4\Profiles\Default.ppx`，WinRoute 会询问是否导入；导入后原有的代理和规则可直接使用。Proxifier 与 WinRoute 均会拦截网络连接，请勿同时运行。
 :::
 
 ## 2. 添加代理服务器

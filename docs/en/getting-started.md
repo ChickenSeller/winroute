@@ -11,7 +11,7 @@ Download the latest installer from the [releases page](https://pages.yanlei.org/
 Start WinRoute when the installation is complete. It requires administrator rights, so Windows shows a User Account Control prompt at startup.
 
 ::: tip Migrating from Proxifier
-On first start, WinRoute imports `%APPDATA%\Proxifier4\Profiles\Default.ppx` automatically, so existing proxies and rules can be used as they are. Proxifier and WinRoute both intercept network connections and must not run at the same time.
+On first start, if `%APPDATA%\Proxifier4\Profiles\Default.ppx` is found, WinRoute asks whether to import it; once imported, existing proxies and rules can be used as they are. Proxifier and WinRoute both intercept network connections and must not run at the same time.
 :::
 
 ## 2. Add a proxy server

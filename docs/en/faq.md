@@ -15,6 +15,10 @@ description: Frequently asked questions and troubleshooting.
 
 With the demo driver, interception stops when the total number of intercepted connections reaches its limit, and Windows must be restarted. Switch to driver A or B, or to the WinDivert backend, in **Tools > Network Driver**. See [Installation and Network Driver](./install#changing-the-interception-backend-and-driver).
 
+## Host names resolve to 198.18.x.x, or the internet does not work after an upgrade
+
+`198.18.0.0/15` is the placeholder range WinRoute uses for **Resolve hostnames through proxy**. If every name resolves into this range even though that option is off, or the internet stops working after an upgrade, the cause is usually a name-resolution setting carried over in an old profile. Since 0.15, upgrading migrates the profile automatically and resets name resolution to safe defaults; if anything still looks wrong, use **File > Initialize Configuration...** to delete the configuration and restart from a clean default. This tip is also shown under **Help > Did You Know?**.
+
 ## A local proxy client (such as v2ray or Clash) has its own connections forwarded, causing a loop
 
 Make sure that [Connection Loop Detection](./advanced#connection-loop-detection) is enabled. WinRoute recognizes the process listening on the proxy port and sends its connections directly. You can also create a **Direct** rule for the program and place it at the top of the list.
