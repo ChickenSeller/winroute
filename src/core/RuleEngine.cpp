@@ -11,6 +11,7 @@ RuleEngine::RuleEngine(const Profile &profile)
         const Rule &r = profile.rules[i];
         Compiled c;
         c.enabled = r.enabled || i == profile.rules.size() - 1;   // Default rule is always on
+        c.protocol = r.protocol;
         for (const QString &a : util::splitList(r.applications))
             c.apps << util::expandEnv(a);
         c.targets = util::splitList(r.targets);
@@ -20,7 +21,6 @@ RuleEngine::RuleEngine(const Profile &profile)
         c.result.action = r.action;
         c.result.resolve = r.resolve;
         c.result.resolveProxyId = r.resolveProxyId;
-        c.result.udp = r.udp;
         m_rules.push_back(c);
     }
 }
@@ -29,6 +29,8 @@ RuleMatch RuleEngine::match(const ConnectionRequest &req) const
 {
     for (const auto &c : m_rules) {
         if (!c.enabled)
+            continue;
+        if (c.protocol != Protocol::Both && c.protocol != req.protocol)
             continue;
         if (!c.apps.isEmpty() && !matchAppList(c.apps, req.appPath, req.appName))
             continue;
@@ -49,8 +51,13 @@ RuleMatch RuleEngine::match(const ConnectionRequest &req) const
 
 bool RuleEngine::mayDivertUdp(const QString &appPath, const QString &appName) const
 {
+    const bool globalProxy = m_profile.options.udpMode == QLatin1String("mode_proxy");
     for (const auto &c : m_rules) {
         if (!c.enabled)
+            continue;
+        // A TCP-only rule never touches this application's UDP, so UDP falls
+        // through it to the rules below.
+        if (c.protocol == Protocol::Tcp)
             continue;
         if (!c.apps.isEmpty() && !matchAppList(c.apps, appPath, appName))
             continue;
@@ -64,10 +71,9 @@ bool RuleEngine::mayDivertUdp(const QString &appPath, const QString &appName) co
             break;
         case ActionType::Proxy: {
             const ProxyServer *p = m_profile.proxyById(a.id);
-            // Only a SOCKS5 rule that actually tunnels UDP (enabled, or inheriting
-            // while the global mode is proxy) diverts it; a disabled rule does not.
-            if (p && p->type == ProxyType::Socks5
-                && udpTunnels(c.result.udp, m_profile.options.udpMode == QLatin1String("mode_proxy")))
+            // Only a SOCKS5 rule diverts UDP, and only while the global UDP
+            // setting tunnels it through the proxy.
+            if (p && p->type == ProxyType::Socks5 && globalProxy)
                 return true;
             break;
         }
@@ -113,15 +119,6 @@ bool RuleEngine::anyRuleResolvesViaProxy() const
 {
     for (const auto &c : m_rules) {
         if (c.enabled && viaProxy(c.result))
-            return true;
-    }
-    return false;
-}
-
-bool RuleEngine::anyRuleEnablesUdp() const
-{
-    for (const auto &c : m_rules) {
-        if (c.enabled && c.result.udp == UdpControl::Enable)
             return true;
     }
     return false;

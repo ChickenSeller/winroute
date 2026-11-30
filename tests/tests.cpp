@@ -220,7 +220,7 @@ static void testYamlProfile()
     r1.action.skipIfInterfaceDown = true;
     r1.resolve = DnsResolve::Proxy;
     r1.resolveProxyId = 200;
-    r1.udp = UdpControl::Disable;
+    r1.protocol = Protocol::Udp;
     Rule def;
     def.name = "Default";
     def.action.type = ActionType::Direct;
@@ -258,7 +258,7 @@ static void testYamlProfile()
     CHECK(q.rules[0].targets == "*.example.com" && q.rules[0].ports == "80; 443");
     CHECK(q.rules[0].action.interfaceId == "{1D741CCB-726B-4AEB-A0C7-B816F1F8DC3D}" && q.rules[0].action.skipIfInterfaceDown);
     CHECK(q.rules[0].resolve == DnsResolve::Proxy && q.rules[0].resolveProxyId == 200);
-    CHECK(q.rules[0].udp == UdpControl::Disable);
+    CHECK(q.rules[0].protocol == Protocol::Udp);
     CHECK(util::splitList(q.rules[0].applications) == (QStringList{"chrome.exe", "C:\\a b\\c.exe"}));
     CHECK(q.rules[1].name == "Default" && q.rules[1].action.type == ActionType::Direct);
 
@@ -338,20 +338,17 @@ static void testRules()
     CHECK(m.ruleIndex == 2 && m.ruleName == "Default" && m.action.type == ActionType::Direct);
 
     // UDP of an app with only direct rules is never diverted, so its sockets
-    // can be released from filtering. A SOCKS5 rule keeps them only when it
-    // tunnels UDP: in the default bypass mode an inheriting rule does not, so
-    // the global proxy mode or the rule's own UDP setting turns tunnelling on.
+    // can be released from filtering. A SOCKS5 proxy rule keeps them only while
+    // the global UDP setting tunnels UDP through the proxy (bypass by default).
     CHECK(!engine.mayDivertUdp("C:\\Program Files\\Parsec\\parsecd.exe", "parsecd.exe"));
     {
         Profile q = p;
         q.options.udpMode = "mode_proxy";
         CHECK(RuleEngine(q).mayDivertUdp("C:\\Program Files\\Parsec\\parsecd.exe", "parsecd.exe"));
         CHECK(!RuleEngine(q).mayDivertUdp("C:\\ZeroTier\\zerotier-one_x64.exe", "zerotier-one_x64.exe"));
-    }
-    {
-        Profile q = p;
-        q.rules[1].udp = UdpControl::Enable;   // this rule tunnels UDP on its own
-        CHECK(RuleEngine(q).mayDivertUdp("C:\\Program Files\\Parsec\\parsecd.exe", "parsecd.exe"));
+        // A TCP-only proxy rule never touches the app's UDP, even in proxy mode.
+        q.rules[1].protocol = Protocol::Tcp;
+        CHECK(!RuleEngine(q).mayDivertUdp("C:\\Program Files\\Parsec\\parsecd.exe", "parsecd.exe"));
     }
     {
         Profile b = p;
@@ -362,24 +359,30 @@ static void testRules()
         CHECK(!RuleEngine(b).mayDivertUdp("C:\\Program Files\\Parsec\\parsecd.exe", "parsecd.exe"));
     }
 
-    // Per-rule UDP control: saved, carried into the match, and only Enable
-    // forces filtering regardless of the global mode.
+    // Per-rule protocol: saved to both formats, and a rule matches only its own
+    // transport, so a UDP-only rule is skipped for the app's TCP connections.
     {
         Profile r = p;
-        r.rules[1].udp = UdpControl::Enable;
+        r.rules[1].protocol = Protocol::Udp;
         Profile back;
         CHECK(back.fromXml(r.toXml()));
-        CHECK(back.rules[1].udp == UdpControl::Enable && back.rules[2].udp == UdpControl::Inherit);
-        CHECK(r.toXml().contains("<WinRouteUdp>enable</WinRouteUdp>"));
-        CHECK(RuleEngine(r).anyRuleEnablesUdp());
+        CHECK(back.rules[1].protocol == Protocol::Udp && back.rules[2].protocol == Protocol::Both);
+        CHECK(r.toXml().contains("<WinRouteProtocol>udp</WinRouteProtocol>"));
+        Profile y;
+        CHECK(y.fromYaml(r.toYaml()) && y.rules[1].protocol == Protocol::Udp);
         req.appName = "parsecd.exe";
-        CHECK(RuleEngine(r).match(req).udp == UdpControl::Enable);
-        r.rules[1].udp = UdpControl::Disable;
-        CHECK(Profile().fromXml(r.toXml()) && r.toXml().contains("<WinRouteUdp>disable</WinRouteUdp>"));
-        CHECK(!RuleEngine(r).anyRuleEnablesUdp());
-        r.rules[1].udp = UdpControl::Inherit;
-        CHECK(!r.toXml().contains("WinRouteUdp"));
+        req.ip = QHostAddress("1.2.3.4");
+        req.port = 443;
+        req.protocol = Protocol::Tcp;
+        CHECK(RuleEngine(r).match(req).ruleName == "Default");   // UDP rule skipped for TCP
+        req.protocol = Protocol::Udp;
+        CHECK(RuleEngine(r).match(req).ruleIndex == 1);          // matched for UDP
+        r.rules[1].protocol = Protocol::Tcp;
+        CHECK(Profile().fromXml(r.toXml()) && r.toXml().contains("<WinRouteProtocol>tcp</WinRouteProtocol>"));
+        r.rules[1].protocol = Protocol::Both;
+        CHECK(!r.toXml().contains("WinRouteProtocol"));
         req.appName = "chrome.exe";
+        req.protocol = Protocol::Tcp;
     }
 
     // Per-rule name resolution: saved, and it overrides the profile's setting.

@@ -2004,6 +2004,18 @@ localhost; *.example.com; %ComputerName%; %SimpleHostnames%</translation>
   <context>
     <name>Profile</name>
     <message>
+      <source>TCP</source>
+      <translation>TCP</translation>
+    </message>
+    <message>
+      <source>UDP</source>
+      <translation>UDP</translation>
+    </message>
+    <message>
+      <source>TCP/UDP</source>
+      <translation>TCP/UDP</translation>
+    </message>
+    <message>
       <source>Direct</source>
       <translation>直接接続</translation>
     </message>
@@ -3293,6 +3305,10 @@ Default ルールが %1 を使用するように変更されます。
       <translation>接続先ポート</translation>
     </message>
     <message>
+      <source>Protocol:</source>
+      <translation>プロトコル：</translation>
+    </message>
+    <message>
       <source>Example: 80; 8000-9000; 3128</source>
       <translation>例：80; 8000-9000; 3128</translation>
     </message>
@@ -3351,14 +3367,6 @@ Default ルールが %1 を使用するように変更されます。
     <message>
       <source>Host names: resolved through the rule's exit</source>
       <translation>ホスト名：ルールの出口経由で解決</translation>
-    </message>
-    <message>
-      <source>UDP: tunnelled through the proxy</source>
-      <translation>UDP：プロキシ経由で転送</translation>
-    </message>
-    <message>
-      <source>UDP: sent directly</source>
-      <translation>UDP：直接送信</translation>
     </message>
     <message>
       <source>Advanced Rule Settings</source>
@@ -3425,30 +3433,6 @@ Default ルールが %1 を使用するように変更されます。
       <translation>ルールの出口（直接接続：名前解決の「直接接続の解決に使うプロキシ」に従う）</translation>
     </message>
     <message>
-      <source>UDP</source>
-      <translation>UDP</translation>
-    </message>
-    <message>
-      <source>Whether this rule's UDP is tunnelled through its proxy. This overrides the global UDP setting for this rule.</source>
-      <translation>このルールの UDP をプロキシ経由で転送するかどうかです。このルールでは、グローバルの UDP 設定より優先されます。</translation>
-    </message>
-    <message>
-      <source>As set globally</source>
-      <translation>グローバル設定に従う</translation>
-    </message>
-    <message>
-      <source>Tunnel through the proxy</source>
-      <translation>プロキシ経由で転送</translation>
-    </message>
-    <message>
-      <source>Send directly</source>
-      <translation>直接送信</translation>
-    </message>
-    <message>
-      <source>UDP datagrams:</source>
-      <translation>UDP データグラム：</translation>
-    </message>
-    <message>
       <source>Please enter the rule name.</source>
       <translation>ルール名を入力してください。</translation>
     </message>
@@ -3482,6 +3466,10 @@ Default ルールが %1 を使用するように変更されます。
     <message>
       <source>Action</source>
       <translation>アクション</translation>
+    </message>
+    <message>
+      <source>Protocol</source>
+      <translation>プロトコル</translation>
     </message>
     <message>
       <source>Move up</source>

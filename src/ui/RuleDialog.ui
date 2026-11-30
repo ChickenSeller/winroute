@@ -113,11 +113,25 @@
      </property>
      <layout class="QVBoxLayout" name="portsLayout">
       <item>
-       <widget class="QLineEdit" name="portsEdit">
-        <property name="placeholderText">
-         <string>Any</string>
-        </property>
-       </widget>
+       <layout class="QHBoxLayout" name="portsRow">
+        <item>
+         <widget class="QLineEdit" name="portsEdit">
+          <property name="placeholderText">
+           <string>Any</string>
+          </property>
+         </widget>
+        </item>
+        <item>
+         <widget class="QLabel" name="protocolLabel">
+          <property name="text">
+           <string>Protocol:</string>
+          </property>
+         </widget>
+        </item>
+        <item>
+         <widget class="QComboBox" name="protocolCombo"/>
+        </item>
+       </layout>
       </item>
       <item>
        <widget class="QLabel" name="portsExample">

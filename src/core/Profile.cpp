@@ -45,6 +45,36 @@ QString proxyTypeDisplayName(ProxyType t)
     return {};
 }
 
+QString protocolToString(Protocol p)
+{
+    switch (p) {
+    case Protocol::Tcp: return "tcp";
+    case Protocol::Udp: return "udp";
+    case Protocol::Both: break;
+    }
+    return "both";
+}
+
+Protocol protocolFromString(const QString &s)
+{
+    const QString v = s.trimmed().toLower();
+    if (v == QLatin1String("tcp"))
+        return Protocol::Tcp;
+    if (v == QLatin1String("udp"))
+        return Protocol::Udp;
+    return Protocol::Both;
+}
+
+QString protocolDisplayName(Protocol p)
+{
+    switch (p) {
+    case Protocol::Tcp: return QCoreApplication::translate("Profile", "TCP");
+    case Protocol::Udp: return QCoreApplication::translate("Profile", "UDP");
+    case Protocol::Both: break;
+    }
+    return QCoreApplication::translate("Profile", "TCP/UDP");
+}
+
 QString ProxyServer::displayName() const
 {
     if (!label.isEmpty())
@@ -439,12 +469,9 @@ bool Profile::fromXml(const QByteArray &xml, QString *error)
                         rule.resolve = v == QLatin1String("proxy") ? DnsResolve::Proxy
                                      : v == QLatin1String("local") ? DnsResolve::Local
                                                                    : DnsResolve::Inherit;
-                    } else if (n == QLatin1String("WinRouteUdp")) {
+                    } else if (n == QLatin1String("WinRouteProtocol")) {
                         // WinRoute extension; Proxifier ignores unknown elements.
-                        const QString v = r.readElementText().trimmed();
-                        rule.udp = v == QLatin1String("enable") ? UdpControl::Enable
-                                 : v == QLatin1String("disable") ? UdpControl::Disable
-                                                                 : UdpControl::Inherit;
+                        rule.protocol = protocolFromString(r.readElementText());
                     } else if (n == QLatin1String("Action")) {
                         const QString t = r.attributes().value("type").toString();
                         const QString val = r.readElementText();
@@ -646,9 +673,8 @@ QByteArray Profile::toXml() const
             w.writeCharacters(rule.resolve == DnsResolve::Proxy ? "proxy" : "local");
             w.writeEndElement();
         }
-        if (rule.udp != UdpControl::Inherit) {   // WinRoute extension
-            w.writeTextElement("WinRouteUdp", rule.udp == UdpControl::Enable ? "enable" : "disable");
-        }
+        if (rule.protocol != Protocol::Both)   // WinRoute extension
+            w.writeTextElement("WinRouteProtocol", protocolToString(rule.protocol));
         w.writeEndElement();
     }
     w.writeEndElement();
@@ -795,8 +821,8 @@ QByteArray Profile::toYaml() const
             if (r.resolve == DnsResolve::Proxy && r.resolveProxyId)
                 e << YAML::Key << "resolveProxy" << YAML::Value << r.resolveProxyId;
         }
-        if (r.udp != UdpControl::Inherit)
-            e << YAML::Key << "udp" << YAML::Value << (r.udp == UdpControl::Enable ? "enable" : "disable");
+        if (r.protocol != Protocol::Both)
+            e << YAML::Key << "protocol" << YAML::Value << s(protocolToString(r.protocol));
         e << YAML::EndMap;
     }
     e << YAML::EndSeq;
@@ -917,10 +943,7 @@ bool Profile::fromYaml(const QByteArray &yaml, QString *error)
                          : res == "local" ? DnsResolve::Local
                                           : DnsResolve::Inherit;
             rule.resolveProxyId = qi(rn["resolveProxy"], 0);
-            const QString u = qs(rn["udp"]);
-            rule.udp = u == "enable" ? UdpControl::Enable
-                     : u == "disable" ? UdpControl::Disable
-                                      : UdpControl::Inherit;
+            rule.protocol = protocolFromString(qs(rn["protocol"]));
             if (rule.action.type == ActionType::Block || rule.action.interfaceId.isEmpty()) {
                 rule.action.interfaceId.clear();
                 rule.action.skipIfInterfaceDown = false;

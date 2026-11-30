@@ -16,21 +16,22 @@
 #include <QTreeWidget>
 #include <QVBoxLayout>
 
-enum { ColName, ColApps, ColTargets, ColPorts, ColAction };
+enum { ColName, ColApps, ColTargets, ColPorts, ColProtocol, ColAction };
 
 RulesDialog::RulesDialog(const Profile &profile, QWidget *parent)
     : QDialog(parent), ui(std::make_unique<Ui::RulesDialog>()), m_profile(profile)
 {
     ui->setupUi(this);
     m_list = ui->listTree;
-    m_list->setColumnCount(5);
-    m_list->setHeaderLabels({tr("Name"), tr("Applications"), tr("Target Hosts"), tr("Target Ports"), tr("Action")});
+    m_list->setColumnCount(6);
+    m_list->setHeaderLabels({tr("Name"), tr("Applications"), tr("Target Hosts"), tr("Target Ports"), tr("Protocol"), tr("Action")});
     m_list->setRootIsDecorated(false);
     m_list->setAllColumnsShowFocus(true);
     m_list->header()->resizeSection(ColName, 150);
     m_list->header()->resizeSection(ColApps, 200);
     m_list->header()->resizeSection(ColTargets, 200);
     m_list->header()->resizeSection(ColPorts, 90);
+    m_list->header()->resizeSection(ColProtocol, 80);
 
     // The move arrows are drawn icons, so they are set here rather than in the .ui.
     ui->upButton->setIcon(icons::arrowUp());
@@ -78,7 +79,7 @@ void RulesDialog::rebuild(int select)
         const Rule &r = m_profile.rules[i];
         auto *item = new QTreeWidgetItem(m_list, {r.name, r.applications.isEmpty() ? tr("Any") : r.applications,
                                                   r.targets.isEmpty() ? tr("Any") : r.targets, r.ports.isEmpty() ? tr("Any") : r.ports,
-                                                  QString()});
+                                                  protocolDisplayName(r.protocol), QString()});
         for (int c = 0; c < ColAction; ++c)
             item->setToolTip(c, item->text(c));
 
