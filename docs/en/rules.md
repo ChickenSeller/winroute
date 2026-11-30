@@ -24,7 +24,7 @@ Double-click a rule or click **Edit...** to open the rule window:
 
 ## Conditions
 
-A rule matches only when all three conditions are met. An empty condition means "any". Separate multiple values with semicolons.
+A rule matches only when all of its conditions are met. An empty applications, target hosts or target ports field means "any", with multiple values separated by semicolons; the protocol matches both TCP and UDP by default.
 
 ### Applications
 
@@ -56,6 +56,18 @@ Single ports or port ranges:
 ```
 80; 443; 8000-9000
 ```
+
+### Protocol
+
+The transport protocol the rule matches, next to the target ports:
+
+| Option | Meaning |
+| --- | --- |
+| TCP/UDP (default) | Match both TCP and UDP connections |
+| TCP | Match TCP connections only |
+| UDP | Match UDP connections only |
+
+This lets the same program's TCP and UDP be handled differently. To send a program's TCP through a proxy but its UDP directly, for example, make two rules: one "Protocol = TCP → Proxy" and another "Protocol = UDP → Direct".
 
 ## Actions
 
@@ -111,15 +123,9 @@ Applications' DNS queries are all sent by the Windows DNS Client service, so the
 
 ## UDP
 
-Under **UDP** in the **Advanced...** dialog, a rule can set whether its UDP is tunnelled through its proxy, overriding the global [Route UDP through SOCKS5](./advanced#route-udp-through-socks5) setting:
+Whether UDP is tunnelled through a proxy is controlled by the global [Route UDP through SOCKS5](./advanced#route-udp-through-socks5) switch: when it is on, UDP that matches a SOCKS5 proxy rule is forwarded through that proxy; when it is off (the default), all UDP is sent directly. To treat individual connections differently, make a UDP-only rule with the **Protocol** field above (for example "Protocol = UDP → Direct" to keep it off the proxy).
 
-| Option | Meaning |
-| --- | --- |
-| As set globally (default) | Follow the profile's global UDP setting |
-| Tunnel through the proxy | This rule's UDP is forwarded through its SOCKS5 proxy, even if the global setting is off |
-| Send directly | This rule's UDP is sent directly, even if the global setting is on |
-
-Only a single SOCKS5 proxy can carry UDP: proxy chains and SOCKS4 or HTTPS proxies do not, so a rule set to tunnel through such a proxy still goes directly and the log notes it once. As soon as one rule is set to tunnel UDP, WinRoute filters all outgoing UDP; sockets that are not tunnelled are handed back to the kernel after their first datagram. The setting does not apply to Block rules.
+Only a single SOCKS5 proxy can carry UDP: proxy chains and SOCKS4 or HTTPS proxies do not, so UDP matching such a rule goes directly and the log notes it once. While global UDP forwarding is on, WinRoute filters all outgoing UDP; sockets that are not tunnelled are handed back to the kernel after their first datagram. A Block rule drops the UDP it matches.
 
 ## Troubleshooting rules
 
