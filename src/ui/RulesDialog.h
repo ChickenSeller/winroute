@@ -21,8 +21,9 @@ public:
     ~RulesDialog() override;
     Profile profile() const { return m_profile; }
 
-    // Opens the rule editor for a new rule pre-filled with the given application.
-    void addRuleFor(const QString &application);
+    // Opens the rule editor for a new rule pre-filled with the given application
+    // and, optionally, target hosts.
+    void addRuleFor(const QString &application, const QString &target = {});
 
 private:
     void rebuild(int select);

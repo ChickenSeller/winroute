@@ -19,6 +19,7 @@ StatisticsWidget::StatisticsWidget(IconFn iconFn, QWidget *parent)
                      tr("Sent"), tr("Received"), tr("Last Activity")});
     setRootIsDecorated(true);
     setUniformRowHeights(true);
+    setSelectionMode(QAbstractItemView::ExtendedSelection);   // multi-select target rows
     setSortingEnabled(true);
     sortByColumn(ColName, Qt::AscendingOrder);
     header()->setSectionResizeMode(ColName, QHeaderView::Stretch);
@@ -28,16 +29,60 @@ StatisticsWidget::StatisticsWidget(IconFn iconFn, QWidget *parent)
     setContextMenuPolicy(Qt::CustomContextMenu);
     connect(this, &QWidget::customContextMenuRequested, this, [this](const QPoint &pos) {
         QTreeWidgetItem *item = itemAt(pos);
+        // Right-clicking a row that is not part of the current selection selects
+        // just it; right-clicking inside a multi-selection keeps it.
+        if (item && !item->isSelected()) {
+            clearSelection();
+            item->setSelected(true);
+            setCurrentItem(item);
+        }
         QMenu menu;
-        // An application row whose process is still running can be ended here.
         QTreeWidgetItem *app = item && !item->parent() ? item : nullptr;
+
+        // Create a proxification rule, pre-filled with the clicked application
+        // row(s) or target host row(s) under one application; a click on empty
+        // space opens the editor for a blank rule. Application names with spaces
+        // are quoted, as Proxifier's application list requires.
+        const auto quoteApp = [](const QString &s) { return s.contains(' ') ? '"' + s + '"' : s; };
+        QString ruleApp, ruleTarget, ruleLabel = tr("Create &Rule...");
+        if (app) {
+            QStringList apps;
+            for (QTreeWidgetItem *s : selectedItems())
+                if (!s->parent())
+                    apps << quoteApp(s->text(ColName));
+            if (apps.isEmpty())
+                apps << quoteApp(app->text(ColName));
+            apps.removeDuplicates();
+            ruleApp = apps.join("; ");
+            ruleLabel = apps.size() > 1 ? tr("Create &Rule for these Applications...") : tr("Create &Rule for this Application...");
+        } else if (item && item->parent()) {
+            ruleApp = quoteApp(item->parent()->text(ColName));
+            QStringList targets;
+            for (QTreeWidgetItem *s : selectedItems())
+                if (s->parent() == item->parent())
+                    targets << s->text(ColName);
+            if (targets.isEmpty())
+                targets << item->text(ColName);
+            targets.removeDuplicates();
+            ruleTarget = targets.join("; ");
+            ruleLabel = targets.size() > 1 ? tr("Create &Rule for these Targets...") : tr("Create &Rule for this Target...");
+        }
+        menu.addAction(icons::rules(), ruleLabel, this,
+                       [this, ruleApp, ruleTarget] { emit createRuleRequested(ruleApp, ruleTarget); });
+        menu.addSeparator();
+
+        // An application row whose process is still running can be ended here.
         const QSet<quint32> pids = app ? runningPids(app) : QSet<quint32>();
         if (!pids.isEmpty()) {
             menu.addAction(icons::endProcess(), tr("&End Process"), this, [this, pids] { emit endProcessesRequested(pids, false); });
             menu.addAction(icons::endProcessTree(), tr("End Process &Tree"), this, [this, pids] { emit endProcessesRequested(pids, true); });
             menu.addSeparator();
         }
-        menu.addAction(icons::copy(), tr("&Copy"), this, &StatisticsWidget::copyAll);
+        // Copy the selected rows; Copy All dumps the whole table.
+        const QList<QTreeWidgetItem *> sel = selectedItems();
+        if (!sel.isEmpty())
+            menu.addAction(icons::copy(), tr("&Copy"), this, [this, sel] { copyItems(sel); });
+        menu.addAction(icons::copy(), tr("Copy &All"), this, &StatisticsWidget::copyAll);
         menu.addSeparator();
         menu.addAction(icons::reset(), tr("&Reset Statistics"), this, &StatisticsWidget::resetStatistics);
         menu.exec(viewport()->mapToGlobal(pos));
@@ -174,25 +219,39 @@ void StatisticsWidget::resetStatistics()
     m_conns.clear();
 }
 
-void StatisticsWidget::copyAll()
+void StatisticsWidget::copyItems(const QList<QTreeWidgetItem *> &items)
 {
-    QStringList lines;
-    QStringList head;
+    const QSet<QTreeWidgetItem *> set(items.cbegin(), items.cend());
+    const auto rowText = [this](QTreeWidgetItem *it, bool indent) {
+        QStringList cols;
+        for (int c = 0; c < columnCount(); ++c)
+            cols << (indent && c == 0 ? QStringLiteral("    ") : QString()) + it->text(c);
+        return cols.join('\t');
+    };
+    QStringList lines, head;
     for (int c = 0; c < columnCount(); ++c)
         head << headerItem()->text(c);
     lines << head.join('\t');
+    // Keep the tree order; a selected application row carries its target rows,
+    // and a target is listed once even if its application is also selected.
     for (int i = 0; i < topLevelItemCount(); ++i) {
-        auto *app = topLevelItem(i);
-        QStringList cols;
-        for (int c = 0; c < columnCount(); ++c)
-            cols << app->text(c);
-        lines << cols.join('\t');
+        QTreeWidgetItem *app = topLevelItem(i);
+        const bool appSel = set.contains(app);
+        if (appSel)
+            lines << rowText(app, false);
         for (int j = 0; j < app->childCount(); ++j) {
-            QStringList cc;
-            for (int c = 0; c < columnCount(); ++c)
-                cc << (c == 0 ? "    " : "") + app->child(j)->text(c);
-            lines << cc.join('\t');
+            QTreeWidgetItem *t = app->child(j);
+            if (appSel || set.contains(t))
+                lines << rowText(t, true);
         }
     }
     QApplication::clipboard()->setText(lines.join('\n'));
+}
+
+void StatisticsWidget::copyAll()
+{
+    QList<QTreeWidgetItem *> all;
+    for (int i = 0; i < topLevelItemCount(); ++i)
+        all << topLevelItem(i);
+    copyItems(all);
 }

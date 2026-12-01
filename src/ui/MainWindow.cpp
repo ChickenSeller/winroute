@@ -521,6 +521,7 @@ void MainWindow::createCentral()
                 all.insert(p);
         endProcesses(all, true);
     });
+    connect(m_stats, &StatisticsWidget::createRuleRequested, this, &MainWindow::createRuleFor);
     m_tabs->addTab(m_stats, tr("Statistics"));
     m_captureTab = new CaptureTab(m_engine->capture(), m_engine->certAuthority(), this);
     m_tabs->addTab(m_captureTab, tr("Capture"));
@@ -1389,9 +1390,17 @@ void MainWindow::createRuleForSelected()
     if (rows.isEmpty())
         return;
     const QString app = m_connModel->data(m_connModel->index(rows.first(), ConnectionsModel::ColApplication), Qt::DisplayRole).toString();
+    createRuleFor(app.contains(' ') ? '"' + app + '"' : app, {});
+}
+
+// Opens the rules editor on a new rule pre-filled with the given application
+// list and target hosts (either may be empty, and application names with
+// spaces must already be quoted), and applies the profile if accepted.
+void MainWindow::createRuleFor(const QString &application, const QString &target)
+{
     RulesDialog dlg(m_profile, this);
     dlg.show();
-    dlg.addRuleFor(app.contains(' ') ? '"' + app + '"' : app);
+    dlg.addRuleFor(application, target);
     if (dlg.exec() == QDialog::Accepted)
         applyProfile(dlg.profile());
 }

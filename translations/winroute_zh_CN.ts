@@ -3601,6 +3601,26 @@ Click to show or hide this line</source>
       <translation>最近活动</translation>
     </message>
     <message>
+      <source>Create &amp;Rule...</source>
+      <translation>创建规则(&amp;R)...</translation>
+    </message>
+    <message>
+      <source>Create &amp;Rule for this Application...</source>
+      <translation>为此应用程序创建规则(&amp;R)...</translation>
+    </message>
+    <message>
+      <source>Create &amp;Rule for these Applications...</source>
+      <translation>为这些应用程序创建规则(&amp;R)...</translation>
+    </message>
+    <message>
+      <source>Create &amp;Rule for these Targets...</source>
+      <translation>为这些目标创建规则(&amp;R)...</translation>
+    </message>
+    <message>
+      <source>Create &amp;Rule for this Target...</source>
+      <translation>为此目标创建规则(&amp;R)...</translation>
+    </message>
+    <message>
       <source>&amp;End Process</source>
       <translation>结束进程(&amp;E)</translation>
     </message>
@@ -3611,6 +3631,10 @@ Click to show or hide this line</source>
     <message>
       <source>&amp;Copy</source>
       <translation>复制(&amp;C)</translation>
+    </message>
+    <message>
+      <source>Copy &amp;All</source>
+      <translation>全部复制(&amp;A)</translation>
     </message>
     <message>
       <source>&amp;Reset Statistics</source>

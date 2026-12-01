@@ -147,11 +147,12 @@ void RulesDialog::add()
     addRuleFor({});
 }
 
-void RulesDialog::addRuleFor(const QString &application)
+void RulesDialog::addRuleFor(const QString &application, const QString &target)
 {
     Rule r;
-    r.name = application.isEmpty() ? tr("New") : application;
+    r.name = !application.isEmpty() ? application : !target.isEmpty() ? target : tr("New");
     r.applications = application;
+    r.targets = target;
     if (!m_profile.proxies.isEmpty())
         r.action = {ActionType::Proxy, m_profile.proxies.first().id};
     RuleDialog dlg(r, m_profile, false, this);

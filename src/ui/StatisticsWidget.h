@@ -20,11 +20,18 @@ public:
     void traffic(const QList<TrafficSample> &samples);
     void resetStatistics();
     void copyAll();
+    // Copies the given rows (an application row includes its target rows), with
+    // a header, as tab-separated text.
+    void copyItems(const QList<QTreeWidgetItem *> &items);
 
 signals:
     // The running pids of the right-clicked application, to end (as a tree when
     // tree is true). Connected to the main window's End Process handler.
     void endProcessesRequested(const QSet<quint32> &pids, bool tree);
+
+    // Create a proxification rule pre-filled with the right-clicked application
+    // and/or target host (either may be empty). The main window opens the editor.
+    void createRuleRequested(const QString &application, const QString &target);
 
 private:
     struct Stat {

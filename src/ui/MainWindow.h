@@ -94,6 +94,7 @@ private:
     void endProcess(quint32 pid);
     void terminateProcess(quint32 pid, const QString &who);
     void createRuleForSelected();
+    void createRuleFor(const QString &application, const QString &target = {});
     void copyConnections();
 
     // log

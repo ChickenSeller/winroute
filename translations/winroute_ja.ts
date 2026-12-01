@@ -3601,6 +3601,26 @@ Click to show or hide this line</source>
       <translation>最終アクティビティ</translation>
     </message>
     <message>
+      <source>Create &amp;Rule...</source>
+      <translation>ルールを作成(&amp;R)...</translation>
+    </message>
+    <message>
+      <source>Create &amp;Rule for this Application...</source>
+      <translation>このアプリケーションのルールを作成(&amp;R)...</translation>
+    </message>
+    <message>
+      <source>Create &amp;Rule for these Applications...</source>
+      <translation>これらのアプリケーションのルールを作成(&amp;R)...</translation>
+    </message>
+    <message>
+      <source>Create &amp;Rule for these Targets...</source>
+      <translation>これらの接続先のルールを作成(&amp;R)...</translation>
+    </message>
+    <message>
+      <source>Create &amp;Rule for this Target...</source>
+      <translation>この接続先のルールを作成(&amp;R)...</translation>
+    </message>
+    <message>
       <source>&amp;End Process</source>
       <translation>プロセスの終了(&amp;E)</translation>
     </message>
@@ -3611,6 +3631,10 @@ Click to show or hide this line</source>
     <message>
       <source>&amp;Copy</source>
       <translation>コピー(&amp;C)</translation>
+    </message>
+    <message>
+      <source>Copy &amp;All</source>
+      <translation>すべてコピー(&amp;A)</translation>
     </message>
     <message>
       <source>&amp;Reset Statistics</source>
