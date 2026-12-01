@@ -3433,6 +3433,10 @@ Default ルールが %1 を使用するように変更されます。
       <translation>ルールの出口（直接接続：名前解決の「直接接続の解決に使うプロキシ」に従う）</translation>
     </message>
     <message>
+      <source>Add target hosts to resolve this rule's names through a proxy or on this computer. Without them the rule follows the Name Resolution setting.</source>
+      <translation>このルールの名前を「プロキシ経由で解決」または「このコンピューターで解決」にするには、接続先ホストを入力してください。未入力の場合、ルールは名前解決の設定に従います。</translation>
+    </message>
+    <message>
       <source>Please enter the rule name.</source>
       <translation>ルール名を入力してください。</translation>
     </message>

@@ -289,6 +289,21 @@ void RuleDialog::editInterface()
     connect(resolveCombo, &QComboBox::currentIndexChanged, &dlg, syncDns);
     syncDns();
     dnsBox->setEnabled(type != ActionType::Block);
+
+    // A per-rule resolution override is matched by host name, so it needs target
+    // hosts. With none, lock it to the profile's setting and say why. The tip is
+    // set on the row label too, since a disabled combo shows no tooltip.
+    const bool hasTargets = !ui->targetsEdit->toPlainText().trimmed().isEmpty();
+    if (!hasTargets) {
+        resolveCombo->setCurrentIndex(qMax(0, resolveCombo->findData(int(DnsResolve::Inherit))));
+        resolveCombo->setEnabled(false);
+        resolverCombo->setEnabled(false);
+        const QString why = tr("Add target hosts to resolve this rule's names through a proxy or on this "
+                               "computer. Without them the rule follows the Name Resolution setting.");
+        resolveCombo->setToolTip(why);
+        if (QWidget *label = dnsForm->labelForField(resolveCombo))
+            label->setToolTip(why);
+    }
     outer->addWidget(dnsBox);
 
     auto *buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, &dlg);
@@ -332,6 +347,8 @@ Rule RuleDialog::rule() const
     r.resolve = m_resolve;
     r.resolveProxyId = m_resolve == DnsResolve::Proxy ? m_resolveProxyId : 0;
     r.protocol = Protocol(ui->protocolCombo->currentData().toInt());
+    // A rule with no target hosts cannot carry a name-resolution override.
+    normalizeRuleResolve(r);
     return r;
 }
 

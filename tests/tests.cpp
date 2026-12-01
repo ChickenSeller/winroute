@@ -385,9 +385,11 @@ static void testRules()
         req.protocol = Protocol::Tcp;
     }
 
-    // Per-rule name resolution: saved, and it overrides the profile's setting.
+    // Per-rule name resolution: saved, and it overrides the profile for the
+    // rule's target hosts. A rule needs targets for a resolution of its own.
     {
         Profile r = p;   // rule 0 Localhost (direct), 1 parsecd (proxy 100), 2 Default (direct)
+        r.rules[1].targets = "*.example.com";   // scope it, so its override is kept
         r.rules[1].resolve = DnsResolve::Proxy;
         Profile back;
         CHECK(back.fromXml(r.toXml()));
@@ -398,23 +400,37 @@ static void testRules()
 
         // The profile's setting is the fallback for every name outside its list.
         r.rules[1].resolve = DnsResolve::Inherit;
-        CHECK(RuleEngine(r).resolveNameViaProxy("example.com", true));
-        CHECK(!RuleEngine(r).resolveNameViaProxy("example.com", false));
+        CHECK(RuleEngine(r).resolveNameViaProxy("www.example.com", true));
+        CHECK(!RuleEngine(r).resolveNameViaProxy("www.example.com", false));
         CHECK(!RuleEngine(r).resolveNameViaProxy("printer.local", true));   // profile exclusion list
         r.rules[1].resolve = DnsResolve::Proxy;
-        CHECK(RuleEngine(r).resolveNameViaProxy("example.com", false));      // rule over profile
-        CHECK(RuleEngine(r).resolveNameViaProxy("printer.local", false));    // and over its list
+        CHECK(RuleEngine(r).resolveNameViaProxy("www.example.com", false));  // rule over profile
+        CHECK(!RuleEngine(r).resolveNameViaProxy("other.org", false));       // only its target hosts
         CHECK(RuleEngine(r).anyRuleResolvesViaProxy());
         r.rules[1].resolve = DnsResolve::Local;   // resolved locally by the relay later
-        CHECK(RuleEngine(r).resolveNameViaProxy("example.com", true));
-        CHECK(!RuleEngine(r).resolveNameViaProxy("example.com", false));
+        CHECK(RuleEngine(r).resolveNameViaProxy("www.example.com", true));
+        CHECK(!RuleEngine(r).resolveNameViaProxy("www.example.com", false));
         CHECK(!RuleEngine(r).anyRuleResolvesViaProxy());
-        CHECK(engine.match(req).resolve == DnsResolve::Inherit);
+        req.hostname = "host.example.com";
+        CHECK(engine.match(req).resolve == DnsResolve::Inherit);   // profile p: no per-rule override
         req.appName = "parsecd.exe";
         CHECK(RuleEngine(r).match(req).resolve == DnsResolve::Local);
+        req.hostname.clear();
+
+        // A rule with no target hosts cannot set a resolution of its own: it is
+        // normalized to Inherit on load and treated as Inherit by the engine, so
+        // it never fake-resolves every name (which would drag in direct traffic).
+        Profile u = p;             // rule 1 parsecd has no targets
+        u.rules[1].resolve = DnsResolve::Proxy;
+        Profile loaded;
+        CHECK(loaded.fromXml(u.toXml()) && loaded.rules[1].resolve == DnsResolve::Inherit);
+        CHECK(loaded.fromYaml(u.toYaml()) && loaded.rules[1].resolve == DnsResolve::Inherit);
+        CHECK(!RuleEngine(u).resolveNameViaProxy("anything.com", false));
+        CHECK(!RuleEngine(u).anyRuleResolvesViaProxy());
 
         // Who resolves a connection's name: the rule first, the profile as fallback.
         Profile v = p;   // proxy 100; rule 1 parsecd -> proxy 100; rule 2 Default direct
+        v.rules[1].targets = "*.example.com";   // scope it, so its override is kept
         ProxyServer second = v.proxies[0];
         second.id = 200;
         v.proxies << second;
@@ -469,13 +485,15 @@ static void testRules()
               && w.options.dnsProxyServer == "1.1.1.1:53");
         CHECK(!p.toXml().contains("WinRouteDns"));   // defaults are not written
 
-        // A rule for every application and port hides the rules after it.
+        // A rule that matches the name but restricts no application or port
+        // hides the rules after it for that name.
         Profile s = r;
-        s.rules[1].resolve = DnsResolve::Proxy;
         s.rules[0].targets = "*.example.com";
         s.rules[0].applications.clear();
-        CHECK(!RuleEngine(s).resolveNameViaProxy("www.example.com", false));
-        CHECK(RuleEngine(s).resolveNameViaProxy("www.example.org", false));
+        s.rules[1].targets = "*.example.org";
+        s.rules[1].resolve = DnsResolve::Proxy;
+        CHECK(!RuleEngine(s).resolveNameViaProxy("www.example.com", false));   // hidden by rule 0
+        CHECK(RuleEngine(s).resolveNameViaProxy("www.example.org", false));    // reaches rule 1
     }
 
     // disabled rule is skipped

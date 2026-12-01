@@ -584,6 +584,9 @@ T = {
     "As set in Name Resolution": ("跟随域名解析设置", "名前解決の設定に従う"),
     "Through a proxy": ("通过代理解析", "プロキシ経由で解決"),
     "On this computer": ("在本机解析", "このコンピューターで解決"),
+    "Add target hosts to resolve this rule's names through a proxy or on this computer. Without them the rule follows the Name Resolution setting.":
+        ("填写目标主机后，才能为本规则单独指定「通过代理解析」或「在本机解析」；未填写时本规则跟随域名解析设置。",
+         "このルールの名前を「プロキシ経由で解決」または「このコンピューターで解決」にするには、接続先ホストを入力してください。未入力の場合、ルールは名前解決の設定に従います。"),
     "UDP": ("UDP", "UDP"),
     "TCP": ("TCP", "TCP"),
     "TCP/UDP": ("TCP/UDP", "TCP/UDP"),

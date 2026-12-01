@@ -3433,6 +3433,10 @@ Default 规则将改为使用 %1。
       <translation>规则的出口（直连规则：按域名解析中的“直接连接的解析代理”）</translation>
     </message>
     <message>
+      <source>Add target hosts to resolve this rule's names through a proxy or on this computer. Without them the rule follows the Name Resolution setting.</source>
+      <translation>填写目标主机后，才能为本规则单独指定「通过代理解析」或「在本机解析」；未填写时本规则跟随域名解析设置。</translation>
+    </message>
+    <message>
       <source>Please enter the rule name.</source>
       <translation>请输入规则名称。</translation>
     </message>

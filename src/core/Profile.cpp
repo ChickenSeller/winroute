@@ -75,6 +75,17 @@ QString protocolDisplayName(Protocol p)
     return QCoreApplication::translate("Profile", "TCP/UDP");
 }
 
+// A per-rule name-resolution override is matched by host name, so it only makes
+// sense when the rule is scoped by target host. A rule with no targets is forced
+// to follow the profile (Inherit); otherwise it would fake-resolve every name.
+void normalizeRuleResolve(Rule &rule)
+{
+    if (rule.targets.trimmed().isEmpty() && rule.resolve != DnsResolve::Inherit) {
+        rule.resolve = DnsResolve::Inherit;
+        rule.resolveProxyId = 0;
+    }
+}
+
 QString ProxyServer::displayName() const
 {
     if (!label.isEmpty())
@@ -494,6 +505,7 @@ bool Profile::fromXml(const QByteArray &xml, QString *error)
                     rule.action.interfaceId.clear();   // a blocked connection has no adapter
                     rule.action.skipIfInterfaceDown = false;
                 }
+                normalizeRuleResolve(rule);
                 p.rules.append(rule);
             }
         } else {
@@ -948,6 +960,7 @@ bool Profile::fromYaml(const QByteArray &yaml, QString *error)
                 rule.action.interfaceId.clear();
                 rule.action.skipIfInterfaceDown = false;
             }
+            normalizeRuleResolve(rule);
             p.rules.append(rule);
         }
     }

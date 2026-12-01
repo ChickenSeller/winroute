@@ -79,6 +79,12 @@ QString protocolToString(Protocol p);            // "both", "tcp", "udp" (for st
 Protocol protocolFromString(const QString &s);
 QString protocolDisplayName(Protocol p);         // "TCP/UDP", "TCP", "UDP"
 
+struct Rule;
+// Forces a rule with no target hosts to follow the profile's name resolution
+// (Inherit): a per-rule override is matched by host name, so it is meaningful
+// only when the rule is scoped by target.
+void normalizeRuleResolve(Rule &rule);
+
 struct Rule {
     bool enabled = true;
     QString name;

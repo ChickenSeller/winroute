@@ -21,6 +21,15 @@ RuleEngine::RuleEngine(const Profile &profile)
         c.result.action = r.action;
         c.result.resolve = r.resolve;
         c.result.resolveProxyId = r.resolveProxyId;
+        // Name resolution is matched by host name, so a per-rule resolution
+        // override only makes sense when the rule is scoped by target host. A
+        // rule with no targets follows the profile (Inherit); otherwise it would
+        // fake-resolve every name and pull unrelated direct traffic through the
+        // relay. (The editor and the loaders normalize this too.)
+        if (c.targets.isEmpty()) {
+            c.result.resolve = DnsResolve::Inherit;
+            c.result.resolveProxyId = 0;
+        }
         m_rules.push_back(c);
     }
 }
