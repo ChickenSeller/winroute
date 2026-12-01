@@ -13,8 +13,11 @@
 #include <QSettings>
 #include <QLocalSocket>
 #include <QMessageBox>
+#include <QSslConfiguration>
 #include <QSslSocket>
 #include <QThread>
+
+#include <thread>
 
 #include <winsock2.h>
 #include <windows.h>
@@ -132,6 +135,19 @@ int main(int argc, char *argv[])
 
     WSADATA wsa;
     WSAStartup(MAKEWORD(2, 2), &wsa);
+
+    // Loading the system CA certificates enumerates the Windows certificate
+    // store, which can stall the calling thread for a noticeable time. Done
+    // lazily, it happens on the GUI thread during the first TLS handshake (the
+    // proxy checker, the updater), freezing the UI. Do it once here on a
+    // background thread and install the result as the default configuration, so
+    // later handshakes reuse it without touching the store on the GUI thread.
+    std::thread([] {
+        const QList<QSslCertificate> certs = QSslConfiguration::systemCaCertificates();
+        QSslConfiguration cfg = QSslConfiguration::defaultConfiguration();
+        cfg.setCaCertificates(certs);
+        QSslConfiguration::setDefaultConfiguration(cfg);
+    }).detach();
 
     Engine engine;
     MainWindow window(&engine);
