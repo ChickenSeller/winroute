@@ -63,7 +63,14 @@ The legend above the graph is arranged in groups, with download above upload in 
 
 ## Statistics
 
-Summarizes, per application and target, the number of connections, active connections, data sent and received, and the time of last activity, so that applications with heavy traffic can be identified, and shows in the **Status** column whether each application is currently **Running** or **Ended**. Right-click to **Copy** or **Reset Statistics**; for a running application, also to **End Process** or **End Process Tree**.
+Summarizes, per application and target, the number of connections, active connections, data sent and received, and the time of last activity, so that applications with heavy traffic can be identified, and shows in the **Status** column whether each application is currently **Running** or **Ended**. Rows can be multi-selected (with Ctrl or Shift).
+
+Right-click to:
+
+- **Create Rule...**: create a rule from the clicked row — an application row fills in that program, a target host row fills in that host, and empty space opens a blank rule. Selecting several applications, or several target hosts under one application, combines them into a single rule.
+- **Copy**: copy the selected rows (a selected application row also brings its target hosts); **Copy All** exports the whole table. Both include a header and are tab-separated, for pasting into a spreadsheet.
+- for a running application, **End Process** or **End Process Tree**.
+- **Reset Statistics**: clear all collected statistics.
 
 ## Capture
 
