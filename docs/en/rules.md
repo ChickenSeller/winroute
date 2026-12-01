@@ -104,6 +104,10 @@ The interface is stored by GUID, in the same format as the rule network interfac
 
 Under **Name Resolution** in the **Advanced...** window, a rule can set its own way of resolving host names. The rule's setting takes precedence over the profile's [Name Resolution](./dns) setting; rules that do not set their own follow the profile.
 
+::: warning Target hosts are required
+A name is resolved before it reaches the application, so resolution can only be decided by **host name**, not by application. A per-rule resolution therefore **requires target hosts**: a rule with no targets has its resolution locked to "As set in Name Resolution", because otherwise it would apply to **every** name and pull traffic that should stay direct through the proxy. To resolve a program's names through a proxy, add its host names to the rule.
+:::
+
 **Resolve host names**:
 
 | Option | Description |
