@@ -21,6 +21,7 @@ WinRoute 的功能和操作方式与 Proxifier 一致，并兼容 Proxifier 的 
 | 抓包 | 按连接查看 HTTP、DNS 和 UDP 数据，导出为 PCAPNG 或 HAR | [抓包](./capture) |
 | HTTPS 解密 | 使用自有根证书解密本机及代理网关设备的 HTTPS 连接 | [解密 HTTPS](./https) |
 | 代理网关 | 将本机作为 HTTP/SOCKS5 代理服务器，供局域网内其他设备使用 | [代理网关](./gateway) |
+| IP 黑名单 | 在驱动中阻断与指定地址、网段之间的入站和出站流量 | [IP 黑名单](./blacklist) |
 
 ## 系统要求
 

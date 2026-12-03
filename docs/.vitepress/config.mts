@@ -19,19 +19,19 @@ function sidebar(prefix: string, groups: [string, Names][]): DefaultTheme.Sideba
 const zh = sidebar('', [
   ['开始', { '': '简介', 'getting-started': '快速上手', install: '安装与网络驱动', 'main-window': '主窗口' }],
   ['代理与规则', { proxies: '上游代理', chains: '代理链', rules: '代理规则', dns: '域名解析', advanced: '高级选项', checker: '代理检测' }],
-  ['抓包与网关', { capture: '抓包', https: '解密 HTTPS', gateway: '代理网关' }],
+  ['抓包、网关与黑名单', { capture: '抓包', https: '解密 HTTPS', gateway: '代理网关', blacklist: 'IP 黑名单' }],
   ['其他', { profiles: '配置文件', log: '日志', settings: '界面、托盘与更新', cli: '命令行', faq: '常见问题' }],
 ])
 const en = sidebar('/en', [
   ['Basics', { '': 'Introduction', 'getting-started': 'Getting Started', install: 'Installation and Network Driver', 'main-window': 'Main Window' }],
   ['Proxies and Rules', { proxies: 'Upstream Proxies', chains: 'Proxy Chains', rules: 'Proxification Rules', dns: 'Name Resolution', advanced: 'Advanced Options', checker: 'Proxy Checker' }],
-  ['Capture and Gateway', { capture: 'Packet Capture', https: 'HTTPS Decryption', gateway: 'Proxy Gateway' }],
+  ['Capture, Gateway and Blacklist', { capture: 'Packet Capture', https: 'HTTPS Decryption', gateway: 'Proxy Gateway', blacklist: 'IP Blacklist' }],
   ['More', { profiles: 'Profiles', log: 'Log', settings: 'Interface, Tray and Updates', cli: 'Command Line', faq: 'FAQ' }],
 ])
 const ja = sidebar('/ja', [
   ['基本', { '': 'はじめに', 'getting-started': 'クイックスタート', install: 'インストールとネットワークドライバー', 'main-window': 'メインウィンドウ' }],
   ['プロキシとルール', { proxies: '上流プロキシ', chains: 'プロキシチェーン', rules: 'プロキシ化ルール', dns: '名前解決', advanced: '詳細設定', checker: 'プロキシチェッカー' }],
-  ['キャプチャとゲートウェイ', { capture: 'パケットキャプチャ', https: 'HTTPS の復号', gateway: 'プロキシゲートウェイ' }],
+  ['キャプチャ、ゲートウェイ、ブラックリスト', { capture: 'パケットキャプチャ', https: 'HTTPS の復号', gateway: 'プロキシゲートウェイ', blacklist: 'IP ブラックリスト' }],
   ['その他', { profiles: 'プロファイル', log: 'ログ', settings: '表示、トレイ、更新', cli: 'コマンドライン', faq: 'よくある質問' }],
 ])
 
