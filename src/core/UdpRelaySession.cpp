@@ -430,10 +430,10 @@ void UdpRelaySession::sendThrough(const UdpDatagram &dg)
     const QHostAddress target = sockaddrToHost(dg.remote, &port);
     // The IP blacklist: a tunnelled datagram's target never appears on this
     // computer's wire, so the system cannot refuse it; drop it here.
-    if (!dg.fakeIp && IpBlocker::blocksOutbound(target)) {
+    if (!dg.fakeIp && IpBlocker::blocksOutbound(target, port, IpProtocol::Udp)) {
         if (!m_blacklistLogged) {
             m_blacklistLogged = true;
-            logNormal(QCoreApplication::translate("Relay", "%1 - %2 blocked by the IP blacklist (UDP)").arg(m_appName, m_targetText));
+            logNormal(QCoreApplication::translate("Relay", "%1 - %2 blocked by the IP filter (UDP)").arg(m_appName, m_targetText));
         }
         return;
     }

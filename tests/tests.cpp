@@ -521,7 +521,6 @@ static void testIpBlacklist()
     CHECK(ipblock::parse("::-::1", &a, &b) && a.protocol() == QAbstractSocket::IPv6Protocol);   // "::" stays IPv6
     CHECK(ipblock::parse("::ffff:1.2.3.4", &a, &b) && a == QHostAddress("1.2.3.4"));             // mapped -> IPv4
     CHECK(ipblock::parse("0.0.0.0/0", &a, &b) && b == QHostAddress("255.255.255.255"));
-    // Rejected: reversed or mixed ranges, shorthand, bad prefix, junk.
     CHECK(!ipblock::parse("1.2.3.200-1.2.3.4", &a, &b));
     CHECK(!ipblock::parse("1.2.3.4-::1", &a, &b));
     CHECK(!ipblock::parse("10.1", &a, &b));
@@ -529,12 +528,45 @@ static void testIpBlacklist()
     CHECK(!ipblock::parse("example.com", &a, &b));
     CHECK(!ipblock::parse("", &a, &b));
 
-    // A rule's list: ; , spaces and new lines separate items, # starts a
-    // comment, and a range may have spaces around its dash.
-    const QStringList items = ipblock::splitList("1.2.3.4; 10.0.0.0/8,5.6.7.1 - 5.6.7.9\n"
-                                                 "2001:db8::1   # a comment; 9.9.9.9 is not an item\n\n198.51.100.7");
-    CHECK(items == (QStringList{"1.2.3.4", "10.0.0.0/8", "5.6.7.1-5.6.7.9", "2001:db8::1", "198.51.100.7"}));
-    CHECK(ipblock::joinList(items) == "1.2.3.4; 10.0.0.0/8; 5.6.7.1-5.6.7.9; 2001:db8::1; 198.51.100.7");
+    PortRange p;
+    CHECK(ipblock::parsePort("443", &p) && p.first == 443 && p.second == 443);
+    CHECK(ipblock::parsePort("8000-9000", &p) && p.first == 8000 && p.second == 9000);
+    CHECK(!ipblock::parsePort("0", &p));
+    CHECK(!ipblock::parsePort("65536", &p));
+    CHECK(!ipblock::parsePort("9000-8000", &p));
+    CHECK(!ipblock::parsePort("http", &p));
+
+    // Entries: address[:port[:protocol]], IPv6 in brackets when a port or a
+    // protocol follows.
+    IpFilterEntry e;
+    CHECK(ipblock::parseEntry("1.2.3.4", &e) && e.address.first == QHostAddress("1.2.3.4") && !e.hasPorts()
+          && e.protocol == IpProtocol::Any);
+    CHECK(ipblock::parseEntry("1.2.3.4:443", &e) && e.ports == PortRange(443, 443) && e.protocol == IpProtocol::Any);
+    CHECK(ipblock::parseEntry("1.2.3.4:443:tcp", &e) && e.ports == PortRange(443, 443) && e.protocol == IpProtocol::Tcp);
+    CHECK(ipblock::parseEntry("10.0.0.0/8:8000-9000:UDP", &e) && e.address.second == QHostAddress("10.255.255.255")
+          && e.ports == PortRange(8000, 9000) && e.protocol == IpProtocol::Udp);
+    CHECK(ipblock::parseEntry("1.2.3.4-1.2.3.9:53:all", &e) && e.address.second == QHostAddress("1.2.3.9")
+          && e.protocol == IpProtocol::Any);
+    CHECK(ipblock::parseEntry("1.2.3.4::tcp", &e) && !e.hasPorts() && e.protocol == IpProtocol::Tcp);
+    CHECK(ipblock::parseEntry("1.2.3.4:*:udp", &e) && !e.hasPorts() && e.protocol == IpProtocol::Udp);
+    CHECK(ipblock::parseEntry("2001:db8::1", &e) && e.address.first == QHostAddress("2001:db8::1") && !e.hasPorts());
+    CHECK(ipblock::parseEntry("2001:db8::/32", &e) && e.address.second == QHostAddress("2001:db8:ffff:ffff:ffff:ffff:ffff:ffff"));
+    CHECK(ipblock::parseEntry("[2001:db8::1]:443:tcp", &e) && e.address.first == QHostAddress("2001:db8::1")
+          && e.ports == PortRange(443, 443) && e.protocol == IpProtocol::Tcp);
+    CHECK(ipblock::parseEntry("[2001:db8::/32]", &e) && !e.hasPorts());
+    CHECK(!ipblock::parseEntry("1.2.3.4:70000", &e));
+    CHECK(!ipblock::parseEntry("1.2.3.4:443:icmp", &e));
+    CHECK(!ipblock::parseEntry("1.2.3.4:443:tcp:x", &e));
+    CHECK(!ipblock::parseEntry("[2001:db8::1]443", &e));
+    CHECK(!ipblock::parseEntry("[2001:db8::1", &e));
+    CHECK(!ipblock::parseEntry("host.example:443", &e));
+
+    // Lists: ; , spaces and new lines separate items, # starts a comment, and
+    // a range may have spaces around its dash.
+    const QStringList items = ipblock::splitList("1.2.3.4:443:tcp; 10.0.0.0/8,5.6.7.1 - 5.6.7.9\n"
+                                                 "[2001:db8::1]:53   # a comment; 9.9.9.9 is not an item\n\n198.51.100.7");
+    CHECK(items == (QStringList{"1.2.3.4:443:tcp", "10.0.0.0/8", "5.6.7.1-5.6.7.9", "[2001:db8::1]:53", "198.51.100.7"}));
+    CHECK(ipblock::joinList(items) == "1.2.3.4:443:tcp; 10.0.0.0/8; 5.6.7.1-5.6.7.9; [2001:db8::1]:53; 198.51.100.7");
     CHECK(ipblock::splitList("  # only a comment  ").isEmpty());
 
     CHECK(ipblock::contains(QHostAddress("10.0.0.0"), QHostAddress("10.255.255.255"), QHostAddress("10.1.2.3")));
@@ -542,8 +574,16 @@ static void testIpBlacklist()
     CHECK(ipblock::contains(QHostAddress("10.0.0.0"), QHostAddress("10.255.255.255"), QHostAddress("::ffff:10.1.2.3")));
     CHECK(!ipblock::contains(QHostAddress("10.0.0.0"), QHostAddress("10.255.255.255"), QHostAddress("::1")));
 
-    // Rules: several non-contiguous items each; only enabled rules and valid
-    // items count, and only with the master switch on.
+    for (BlockDirection d : {BlockDirection::Both, BlockDirection::Outbound, BlockDirection::Inbound})
+        CHECK(ipblock::directionFromString(ipblock::directionToString(d)) == d);
+    for (IpRuleAction act : {IpRuleAction::Block, IpRuleAction::Allow})
+        CHECK(ipblock::actionFromString(ipblock::actionToString(act)) == act);
+    for (IpProtocol pr : {IpProtocol::Any, IpProtocol::Tcp, IpProtocol::Udp})
+        CHECK(ipblock::protocolFromString(ipblock::protocolToString(pr)) == pr);
+    CHECK(ipblock::actionFromString(QString()) == IpRuleAction::Block);   // rules saved before Allow existed
+
+    // Compiled rules: only enabled ones with a valid entry, in order, while the
+    // master switch is on; invalid entries dropped.
     IpBlacklist bl;
     IpBlockRule scanners, off, mixed;
     scanners.name = "Scanners";
@@ -551,34 +591,75 @@ static void testIpBlacklist()
     scanners.direction = BlockDirection::Inbound;
     off.addresses = "8.8.8.8";
     off.enabled = false;
-    mixed.addresses = "not-an-address; 2001:db8::/32";
+    mixed.name = "Mixed";
+    mixed.addresses = "not-an-address; [2001:db8::/32]:80; 2001:db8::/32:8000-9000";   // the last needs brackets
     bl.rules << scanners << off << mixed;
-    CHECK(bl.activeRanges().isEmpty());
+    CHECK(bl.activeRules().isEmpty());
     bl.enabled = true;
-    const QList<IpBlockRange> active = bl.activeRanges();
-    CHECK(active.size() == 4);
-    CHECK(active[0].first == QHostAddress("203.0.113.7") && active[0].direction == BlockDirection::Inbound);
-    CHECK(active[1].first == QHostAddress("198.51.100.0") && active[1].last == QHostAddress("198.51.100.255"));
-    CHECK(active[2].last == QHostAddress("192.0.2.20"));
-    CHECK(active[3].first == QHostAddress("2001:db8::") && active[3].direction == BlockDirection::Both);
-    for (BlockDirection d : {BlockDirection::Both, BlockDirection::Outbound, BlockDirection::Inbound})
-        CHECK(ipblock::directionFromString(ipblock::directionToString(d)) == d);
+    const QList<IpFilterRule> active = bl.activeRules();
+    CHECK(active.size() == 2);
+    CHECK(active[0].name == "Scanners" && active[0].entries.size() == 3 && active[0].direction == BlockDirection::Inbound);
+    CHECK(active[1].name == "Mixed" && active[1].entries.size() == 1 && active[1].entries[0].ports == PortRange(80, 80));
 
-    // WinRoute's own connections (relay, gateway, UDP tunnel) refuse outbound
-    // and two-way ranges, not inbound-only ones. The user-mode check follows the
-    // ranges whether or not the filtering platform accepts them (it needs
-    // administrator rights, which a test run may lack).
+    // Matching: the first rule that matches decides; no rule means allowed.
+    {
+        IpBlacklist ab;
+        ab.enabled = true;
+        IpBlockRule allow, block, web;
+        allow.name = "Office";
+        allow.addresses = "10.0.0.5";
+        allow.action = IpRuleAction::Allow;
+        block.name = "LAN";
+        block.addresses = "10.0.0.0/24";
+        ab.rules << allow << block;
+        QList<IpFilterRule> r = ab.activeRules();
+        CHECK(!ipblock::blocks(r, QHostAddress("10.0.0.5"), 443, IpProtocol::Tcp, true));   // allowed above the block
+        CHECK(ipblock::blocks(r, QHostAddress("10.0.0.6"), 443, IpProtocol::Tcp, true));
+        CHECK(ipblock::blocks(r, QHostAddress("10.0.0.6"), 0, IpProtocol::Any, false));     // ping: all protocols
+        CHECK(!ipblock::blocks(r, QHostAddress("10.0.1.6"), 443, IpProtocol::Tcp, true));   // no rule: allowed
+        CHECK(!ipblock::blocks(r, QHostAddress(), 443, IpProtocol::Tcp, true));
+
+        ab.rules = {block, allow};   // the block first: it wins
+        CHECK(ipblock::blocks(ab.activeRules(), QHostAddress("10.0.0.5"), 443, IpProtocol::Tcp, true));
+
+        allow.direction = BlockDirection::Inbound;   // an allow for inbound only
+        ab.rules = {allow, block};
+        CHECK(ipblock::blocks(ab.activeRules(), QHostAddress("10.0.0.5"), 443, IpProtocol::Tcp, true));
+        CHECK(!ipblock::blocks(ab.activeRules(), QHostAddress("10.0.0.5"), 443, IpProtocol::Tcp, false));
+
+        // Ports and protocols narrow an entry; an allow for one port of a block.
+        allow.direction = BlockDirection::Both;
+        allow.addresses = "203.0.113.9:22:tcp";
+        web.addresses = "203.0.113.0/24:443:tcp; 203.0.113.0/24:8000-9000; 203.0.113.53:53";
+        block.addresses = "203.0.113.9";
+        ab.rules = {allow, web, block};
+        r = ab.activeRules();
+        CHECK(!ipblock::blocks(r, QHostAddress("203.0.113.9"), 22, IpProtocol::Tcp, true));    // allowed port
+        CHECK(ipblock::blocks(r, QHostAddress("203.0.113.9"), 22, IpProtocol::Udp, true));     // not the allowed protocol
+        CHECK(ipblock::blocks(r, QHostAddress("203.0.113.1"), 443, IpProtocol::Tcp, true));
+        CHECK(!ipblock::blocks(r, QHostAddress("203.0.113.1"), 443, IpProtocol::Udp, true));   // 443 is TCP only
+        CHECK(ipblock::blocks(r, QHostAddress("203.0.113.1"), 8500, IpProtocol::Udp, true));   // a port, both protocols
+        CHECK(!ipblock::blocks(r, QHostAddress("203.0.113.1"), 22, IpProtocol::Tcp, true));
+        CHECK(ipblock::blocks(r, QHostAddress("203.0.113.53"), 53, IpProtocol::Udp, true));
+        CHECK(!ipblock::blocks(r, QHostAddress("203.0.113.53"), 0, IpProtocol::Any, true));    // a port: no ICMP
+        CHECK(ipblock::blocks(r, QHostAddress("203.0.113.9"), 0, IpProtocol::Any, true));      // the plain block
+    }
+
+    // WinRoute's own connections (relay, gateway, UDP tunnel) follow the same
+    // matching. The user-mode check follows the rules whether or not the
+    // filtering platform accepts them (it needs administrator rights, which a
+    // test run may lack).
     {
         IpBlocker blocker;
         QString err;
         blocker.apply(active, &err);
-        CHECK(!IpBlocker::blocksOutbound(QHostAddress("203.0.113.7")));     // the inbound-only rule
-        CHECK(!IpBlocker::blocksOutbound(QHostAddress("198.51.100.99")));   // ditto
-        CHECK(IpBlocker::blocksOutbound(QHostAddress("2001:db8::abcd")));   // a two-way rule
-        CHECK(!IpBlocker::blocksOutbound(QHostAddress("2001:db9::1")));
-        CHECK(!IpBlocker::blocksOutbound(QHostAddress()));
+        CHECK(!IpBlocker::blocksOutbound(QHostAddress("203.0.113.7"), 443, IpProtocol::Tcp));   // the inbound-only rule
+        CHECK(IpBlocker::blocksOutbound(QHostAddress("2001:db8::abcd"), 80, IpProtocol::Tcp));
+        CHECK(IpBlocker::blocksOutbound(QHostAddress("2001:db8::abcd"), 80, IpProtocol::Udp));
+        CHECK(!IpBlocker::blocksOutbound(QHostAddress("2001:db8::abcd"), 443, IpProtocol::Tcp));   // not its port
+        CHECK(!IpBlocker::blocksOutbound(QHostAddress("2001:db9::1"), 80, IpProtocol::Tcp));
         blocker.apply({}, &err);
-        CHECK(!IpBlocker::blocksOutbound(QHostAddress("2001:db8::abcd")));
+        CHECK(!IpBlocker::blocksOutbound(QHostAddress("2001:db8::abcd"), 80, IpProtocol::Tcp));
     }
 }
 

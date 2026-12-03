@@ -1061,18 +1061,6 @@ Continue?</source>
       <translation>入站和出站</translation>
     </message>
     <message>
-      <source>IP Blacklist</source>
-      <translation>IP 黑名单</translation>
-    </message>
-    <message>
-      <source>Enable the IP &amp;blacklist</source>
-      <translation>启用 IP 黑名单(&amp;B)</translation>
-    </message>
-    <message>
-      <source>Traffic with the addresses below is refused by Windows' own filtering platform, whichever capture driver is in use and before any rule or proxy applies, WinRoute's own connections and the proxy gateway included. A rule lists any number of addresses, CIDR blocks (10.0.0.0/8) and ranges (1.2.3.4-1.2.3.200), IPv4 or IPv6, and matches the remote end of the traffic.</source>
-      <translation>与下列地址之间的流量由 Windows 自带的过滤平台拒绝，不论使用哪种拦截驱动，且先于任何规则或代理生效，WinRoute 自身的连接和代理网关也不例外。每条规则可列出任意多个地址、CIDR 网段（10.0.0.0/8）和地址范围（1.2.3.4-1.2.3.200），支持 IPv4 和 IPv6，匹配的是流量的远端。</translation>
-    </message>
-    <message>
       <source>Name</source>
       <translation>名称</translation>
     </message>
@@ -1097,16 +1085,8 @@ Continue?</source>
       <translation>（副本）</translation>
     </message>
     <message>
-      <source>IP Blacklist Rule</source>
-      <translation>IP 黑名单规则</translation>
-    </message>
-    <message>
       <source>Name:</source>
       <translation>名称：</translation>
-    </message>
-    <message>
-      <source>Any number of addresses, CIDR blocks and ranges, separated by semicolons, commas, spaces or new lines. Text after # on a line is a comment.</source>
-      <translation>任意多个地址、CIDR 网段和地址范围，以分号、逗号、空格或换行分隔。一行中 # 之后的文字为注释。</translation>
     </message>
     <message>
       <source>Outbound: traffic this computer starts (connections it opens, datagrams it sends).
@@ -1115,12 +1095,40 @@ Inbound: traffic started from outside (connections to this computer, datagrams i
 入站：外部发起的流量（连到本机的连接、先收到的数据报）。</translation>
     </message>
     <message>
+      <source>Direction:</source>
+      <translation>方向：</translation>
+    </message>
+    <message>
       <source>Please enter the rule name.</source>
       <translation>请输入规则名称。</translation>
     </message>
     <message>
       <source>Direction</source>
       <translation>方向</translation>
+    </message>
+    <message>
+      <source>Allow</source>
+      <translation>放行</translation>
+    </message>
+    <message>
+      <source>Block</source>
+      <translation>阻止</translation>
+    </message>
+    <message>
+      <source>IP Filter</source>
+      <translation>IP 黑白名单</translation>
+    </message>
+    <message>
+      <source>Enable the IP &amp;filter</source>
+      <translation>启用 IP 黑白名单(&amp;F)</translation>
+    </message>
+    <message>
+      <source>Rules are matched from the top, and the first rule that matches decides: Block refuses the traffic, Allow lets it through, exempting it from the Block rules below. Traffic no rule matches is allowed. A rule lists any number of addresses, CIDR blocks (10.0.0.0/8) and ranges (1.2.3.4-1.2.3.200), IPv4 or IPv6, each optionally narrowed to a port and a protocol, and matches the remote end of the traffic. Windows' own filtering platform enforces them, whichever capture driver is in use, WinRoute's own connections and the proxy gateway included.</source>
+      <translation>规则从上到下匹配，由第一条匹配的规则决定：阻止即拒绝该流量，放行即允许通过，并使其不再受下方阻止规则的约束。不匹配任何规则的流量一律放行。每条规则可列出任意多个地址、CIDR 网段（10.0.0.0/8）和地址范围（1.2.3.4-1.2.3.200），支持 IPv4 和 IPv6，每项还可限定端口和协议，匹配的是流量的远端。规则由 Windows 自带的过滤平台执行，不论使用哪种拦截驱动，WinRoute 自身的连接和代理网关也不例外。</translation>
+    </message>
+    <message>
+      <source>Action</source>
+      <translation>操作</translation>
     </message>
     <message>
       <source>&amp;Add...</source>
@@ -1139,24 +1147,44 @@ Inbound: traffic started from outside (connections to this computer, datagrams i
       <translation>删除(&amp;R)</translation>
     </message>
     <message>
+      <source>Move up</source>
+      <translation>上移</translation>
+    </message>
+    <message>
+      <source>Move down</source>
+      <translation>下移</translation>
+    </message>
+    <message>
+      <source>IP Filter Rule</source>
+      <translation>IP 黑白名单规则</translation>
+    </message>
+    <message>
       <source>Addresses:</source>
       <translation>地址：</translation>
     </message>
     <message>
-      <source>Block:</source>
-      <translation>阻断：</translation>
+      <source>Any number of entries, separated by semicolons, commas, spaces or new lines. An entry is an address, CIDR block or range, optionally followed by :port or :port range and :tcp, :udp or :all, such as 10.0.0.0/8:443:tcp; leaving them out means every port and protocol. Put IPv6 in brackets before a port: [2001:db8::1]:443. Text after # on a line is a comment.</source>
+      <translation>任意多项，以分号、逗号、空格或换行分隔。每项为地址、CIDR 网段或地址范围，后面可接 :端口 或 :端口段，以及 :tcp、:udp 或 :all，如 10.0.0.0/8:443:tcp；不写则为所有端口和协议。IPv6 后接端口时须加方括号：[2001:db8::1]:443。一行中 # 之后的文字为注释。</translation>
     </message>
     <message>
-      <source>These are not valid addresses, CIDR blocks or ranges:
+      <source>Block refuses the traffic. Allow lets it through, exempting it from the Block rules below.</source>
+      <translation>阻止即拒绝该流量；放行即允许通过，并使其不再受下方阻止规则的约束。</translation>
+    </message>
+    <message>
+      <source>Action:</source>
+      <translation>操作：</translation>
+    </message>
+    <message>
+      <source>These are not valid entries:
 
 %1</source>
-      <translation>以下不是有效的地址、CIDR 网段或地址范围：
+      <translation>以下不是有效的项：
 
 %1</translation>
     </message>
     <message>
-      <source>Please enter an address, a CIDR block or a range.</source>
-      <translation>请输入地址、CIDR 网段或地址范围。</translation>
+      <source>Please enter at least one entry, such as an address.</source>
+      <translation>请至少输入一项，例如一个地址。</translation>
     </message>
   </context>
   <context>
@@ -1174,12 +1202,20 @@ Inbound: traffic started from outside (connections to this computer, datagrams i
       <translation>（系统）</translation>
     </message>
     <message>
-      <source>%1 - %2 matching IP blacklist rule %3 : blocked outbound %4</source>
-      <translation>%1 - %2 匹配 IP 黑名单规则 %3：已阻断出站 %4</translation>
+      <source>%1 - %2 matching IP filter rule %3 : blocked outbound %4</source>
+      <translation>%1 - %2 匹配 IP 黑白名单规则 %3：已阻止出站 %4</translation>
     </message>
     <message>
-      <source>%1 - %2 matching IP blacklist rule %3 : blocked inbound %4</source>
-      <translation>%1 - %2 匹配 IP 黑名单规则 %3：已阻断入站 %4</translation>
+      <source>%1 - %2 matching IP filter rule %3 : blocked inbound %4</source>
+      <translation>%1 - %2 匹配 IP 黑白名单规则 %3：已阻止入站 %4</translation>
+    </message>
+    <message>
+      <source> to local port %1</source>
+      <translation>，目标为本机端口 %1</translation>
+    </message>
+    <message>
+      <source>cannot add the filter for rule %1 (error %2)</source>
+      <translation>无法为规则 %1 添加过滤器（错误 %2）</translation>
     </message>
     <message>
       <source> (%1 more identical blocks since the previous line, not logged separately)</source>
@@ -1192,10 +1228,6 @@ Inbound: traffic started from outside (connections to this computer, datagrams i
     <message>
       <source>cannot remove a filter (error %1)</source>
       <translation>无法删除过滤器（错误 %1）</translation>
-    </message>
-    <message>
-      <source>cannot add the filter for %1 (error %2)</source>
-      <translation>无法为 %1 添加过滤器（错误 %2）</translation>
     </message>
     <message>
       <source>cannot commit the filters (error %1)</source>
@@ -1616,14 +1648,6 @@ Inbound: traffic started from outside (connections to this computer, datagrams i
       <translation>让其他机器通过本机访问网络</translation>
     </message>
     <message>
-      <source>IP Blacklist</source>
-      <translation>IP 黑名单</translation>
-    </message>
-    <message>
-      <source>Block traffic to and from chosen addresses</source>
-      <translation>阻断与指定地址之间的流量</translation>
-    </message>
-    <message>
       <source>Connections</source>
       <translation>连接</translation>
     </message>
@@ -1746,22 +1770,6 @@ This cannot be undone. Continue?</source>
       <translation>配置已初始化，正在重启 WinRoute</translation>
     </message>
     <message>
-      <source>IP blacklist: %1</source>
-      <translation>IP 黑名单：%1</translation>
-    </message>
-    <message>
-      <source>IP blacklist: on, %1 address range(s) blocked</source>
-      <translation>IP 黑名单：已开启，阻断 %1 个地址段</translation>
-    </message>
-    <message>
-      <source>IP blacklist: blocked traffic is not logged, as Windows' network event collection is off ("netsh wfp set options netevents=on" turns it on)</source>
-      <translation>IP 黑名单：Windows 的网络事件收集已关闭，无法记录拦截情况（可用 "netsh wfp set options netevents=on" 开启）</translation>
-    </message>
-    <message>
-      <source>IP blacklist: off</source>
-      <translation>IP 黑名单：已关闭</translation>
-    </message>
-    <message>
       <source>Did You Know?</source>
       <translation>你知道吗</translation>
     </message>
@@ -1808,10 +1816,6 @@ This cannot be undone. Continue?</source>
     <message>
       <source>Let other machines use this computer as an HTTP or SOCKS5 proxy to reach the network.</source>
       <translation>让其他机器把本机当作 HTTP 或 SOCKS5 代理，经本机访问网络。</translation>
-    </message>
-    <message>
-      <source>Refuse all traffic with chosen IP addresses and ranges, inbound and outbound, whichever capture driver is in use.</source>
-      <translation>拒绝与指定 IP 地址和网段之间的全部入站、出站流量，不论使用哪种拦截驱动。</translation>
     </message>
     <message>
       <source>%1 signatures — click for details</source>
@@ -1956,6 +1960,22 @@ Hint: WinRoute automatically loads the most recently used profile on start.</sou
       <translation>代理链 %1</translation>
     </message>
     <message>
+      <source>IP filter: %1</source>
+      <translation>IP 黑白名单：%1</translation>
+    </message>
+    <message>
+      <source>IP filter: on, %1 rule(s) in force</source>
+      <translation>IP 黑白名单：已开启，%1 条规则生效</translation>
+    </message>
+    <message>
+      <source>IP filter: blocked traffic is not logged, as Windows' network event collection is off ("netsh wfp set options netevents=on" turns it on)</source>
+      <translation>IP 黑白名单：Windows 的网络事件收集已关闭，无法记录拦截情况（可用 "netsh wfp set options netevents=on" 开启）</translation>
+    </message>
+    <message>
+      <source>IP filter: off</source>
+      <translation>IP 黑白名单：已关闭</translation>
+    </message>
+    <message>
       <source>Version %1</source>
       <translation>版本 %1</translation>
     </message>
@@ -1998,6 +2018,18 @@ Hint: WinRoute automatically loads the most recently used profile on start.</sou
     <message>
       <source>Set up the upstream SOCKS/HTTPS proxies this machine routes traffic through, and chain them together.</source>
       <translation>设置本机转发流量所经过的上游代理(SOCKS/HTTPS)，并可将它们组成代理链。</translation>
+    </message>
+    <message>
+      <source>IP Filter</source>
+      <translation>IP 黑白名单</translation>
+    </message>
+    <message>
+      <source>Block or allow traffic with chosen IP addresses and ranges, inbound and outbound, whichever capture driver is in use.</source>
+      <translation>阻止或放行与指定 IP 地址和网段之间的入站、出站流量，不论使用哪种拦截驱动。</translation>
+    </message>
+    <message>
+      <source>Block or allow traffic with chosen addresses</source>
+      <translation>阻止或放行与指定地址之间的流量</translation>
     </message>
     <message>
       <source>The driver is not signed, or its signature could not be read.</source>
@@ -2549,8 +2581,8 @@ localhost; *.example.com; %ComputerName%; %SimpleHostnames%</translation>
       <translation>连接已关闭</translation>
     </message>
     <message>
-      <source>%1 is blocked by the IP blacklist</source>
-      <translation>%1 已被 IP 黑名单阻断</translation>
+      <source>%1 is blocked by the IP filter</source>
+      <translation>%1 已被 IP 黑白名单阻止</translation>
     </message>
     <message>
       <source>Connected to proxy %1</source>
@@ -3406,16 +3438,16 @@ Default 规则将改为使用 %1。
       <translation>%1 - %2 匹配规则 %3：直接连接（UDP），网卡 %4</translation>
     </message>
     <message>
+      <source>%1 - %2 blocked by the IP filter (UDP)</source>
+      <translation>%1 - %2 已被 IP 黑白名单阻止（UDP）</translation>
+    </message>
+    <message>
       <source>network adapter %1 is not available</source>
       <translation>网卡 %1 不可用</translation>
     </message>
     <message>
       <source>%1 - %2 UDP could not resolve the host - %3</source>
       <translation>%1 - %2 UDP 无法解析主机 - %3</translation>
-    </message>
-    <message>
-      <source>%1 - %2 blocked by the IP blacklist (UDP)</source>
-      <translation>%1 - %2 已被 IP 黑名单阻断（UDP）</translation>
     </message>
     <message>
       <source>%1 - %2 UDP cannot use the proxy (%3); sending directly</source>

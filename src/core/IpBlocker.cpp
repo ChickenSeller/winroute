@@ -35,11 +35,14 @@ const GUID kLayerConnectV6 = {0x4a72393b, 0x319f, 0x44bc, {0x84, 0xc3, 0xba, 0x5
 const GUID kLayerAcceptV4 = {0xe1cd9fe7, 0xf4b5, 0x4273, {0x96, 0xc0, 0x59, 0x2e, 0x48, 0x7b, 0x86, 0x50}};
 const GUID kLayerAcceptV6 = {0xa3b42c97, 0x9f04, 0x4672, {0xb8, 0x7e, 0xce, 0xe9, 0xc4, 0x83, 0x25, 0x7f}};
 const GUID kConditionRemoteAddress = {0xb235ae9a, 0x1d64, 0x49b8, {0xa4, 0x4c, 0x5f, 0xf3, 0xd9, 0x09, 0x50, 0x45}};
+const GUID kConditionRemotePort = {0xc35a604d, 0xd22b, 0x4e1a, {0x91, 0xb4, 0x68, 0xf6, 0x74, 0xee, 0x67, 0x4b}};
+const GUID kConditionLocalPort = {0x0c1ba1af, 0x5765, 0x453f, {0xaf, 0x22, 0xa8, 0xf7, 0x91, 0xac, 0x77, 0x5b}};
+const GUID kConditionProtocol = {0x3971ef2b, 0x623e, 0x4f9a, {0x8c, 0xb1, 0x6e, 0x79, 0xb8, 0x06, 0xb9, 0xa7}};
 
-wchar_t kName[] = L"WinRoute IP blacklist";
+wchar_t kName[] = L"WinRoute IP filter";
 
 QMutex g_mutex;
-QList<IpBlockRange> g_active;   // the ranges in force, for blocksOutbound()
+QList<IpFilterRule> g_active;   // the rules in force, for blocksOutbound()
 
 QString hex(DWORD rc)
 {
@@ -158,9 +161,13 @@ void IpBlocker::handleNetEvent(const void *event0)
                              : proto == 58 ? QStringLiteral("ICMPv6")
                              : proto >= 0  ? QStringLiteral("IP %1").arg(proto)
                                            : QStringLiteral("IP");
-    const bool hasPort = (h.flags & FWPM_NET_EVENT_FLAG_REMOTE_PORT_SET) && (proto == 6 || proto == 17);
+    // Outbound: the remote endpoint. Inbound: the remote address and the port
+    // of this computer it tried to reach (the remote port is a passing one).
+    const bool tcpUdp = proto == 6 || proto == 17;
+    const bool remotePort = info.outbound && tcpUdp && (h.flags & FWPM_NET_EVENT_FLAG_REMOTE_PORT_SET);
+    const bool localPort = !info.outbound && tcpUdp && (h.flags & FWPM_NET_EVENT_FLAG_LOCAL_PORT_SET);
     const QString endpoint = remote.isNull() ? QStringLiteral("?")
-                             : hasPort       ? util::formatEndpoint(remote, h.remotePort)
+                             : remotePort    ? util::formatEndpoint(remote, h.remotePort)
                                              : remote.toString();
 
     // One line per program, remote address, protocol and direction at most
@@ -183,22 +190,24 @@ void IpBlocker::handleNetEvent(const void *event0)
     lock.unlock();
 
     QString line = info.outbound
-                       ? QCoreApplication::translate("IpBlocker", "%1 - %2 matching IP blacklist rule %3 : blocked outbound %4")
-                       : QCoreApplication::translate("IpBlocker", "%1 - %2 matching IP blacklist rule %3 : blocked inbound %4");
+                       ? QCoreApplication::translate("IpBlocker", "%1 - %2 matching IP filter rule %3 : blocked outbound %4")
+                       : QCoreApplication::translate("IpBlocker", "%1 - %2 matching IP filter rule %3 : blocked inbound %4");
     line = line.arg(app, endpoint, info.rule, protocol);
+    if (localPort)
+        line += QCoreApplication::translate("IpBlocker", " to local port %1").arg(h.localPort);
     if (suppressed > 0)
         line += QCoreApplication::translate("IpBlocker", " (%1 more identical blocks since the previous line, not logged separately)")
                     .arg(suppressed);
     logNormal(line);
 }
 
-bool IpBlocker::apply(const QList<IpBlockRange> &ranges, QString *error)
+bool IpBlocker::apply(const QList<IpFilterRule> &rules, QString *error)
 {
     {
         QMutexLocker lock(&g_mutex);
-        g_active = ranges;
+        g_active = rules;
     }
-    if (ranges.isEmpty() && m_filterIds.empty())
+    if (rules.isEmpty() && m_filterIds.empty())
         return true;
     if (!openEngine(error))
         return false;
@@ -225,73 +234,120 @@ bool IpBlocker::apply(const QList<IpBlockRange> &ranges, QString *error)
 
     std::vector<std::uint64_t> added;
     QHash<std::uint64_t, FilterInfo> addedInfo;
-    for (const IpBlockRange &r : ranges) {
-        const bool v6 = r.first.protocol() == QAbstractSocket::IPv6Protocol;
-        // Connect: traffic this computer starts. Receive/accept: traffic started
-        // from outside. Each covers every protocol.
-        const GUID *layers[2];
-        int nLayers = 0;
-        if (r.direction != BlockDirection::Inbound)
-            layers[nLayers++] = v6 ? &kLayerConnectV6 : &kLayerConnectV4;
-        if (r.direction != BlockDirection::Outbound)
-            layers[nLayers++] = v6 ? &kLayerAcceptV6 : &kLayerAcceptV4;
+    // Rules are matched from the top and the first match decides. Within our
+    // sublayer WFP takes the matching filter of the highest weight, so each
+    // rule's filters get a weight that falls with its position: an Allow
+    // (permit) above a Block keeps the Block below from applying.
+    UINT64 weight = UINT64(rules.size()) + 1;
+    for (const IpFilterRule &r : rules) {
+        --weight;
+        for (const IpFilterEntry &e : r.entries) {
+            const bool v6 = e.address.first.protocol() == QAbstractSocket::IPv6Protocol;
+            for (const bool outbound : {true, false}) {
+                if (r.direction == (outbound ? BlockDirection::Inbound : BlockDirection::Outbound))
+                    continue;
+                // Connect: traffic this computer starts. Receive/accept: traffic
+                // started from outside. Each covers every protocol.
+                const GUID &layer = outbound ? (v6 ? kLayerConnectV6 : kLayerConnectV4)
+                                             : (v6 ? kLayerAcceptV6 : kLayerAcceptV4);
+                FWP_BYTE_ARRAY16 lo16{}, hi16{};
+                FWP_RANGE0 addrRange{}, portRange{};
+                FWPM_FILTER_CONDITION0 conds[4]{};
+                UINT32 n = 0;
 
-        // The remote address: equal to one address, or within a range. IPv4
-        // values are host-order integers, IPv6 ones network-order bytes.
-        FWP_BYTE_ARRAY16 lo16{}, hi16{};
-        if (v6) {
-            const Q_IPV6ADDR a = r.first.toIPv6Address(), b = r.last.toIPv6Address();
-            std::memcpy(lo16.byteArray16, a.c, 16);
-            std::memcpy(hi16.byteArray16, b.c, 16);
-        }
-        FWP_RANGE0 range{};
-        FWPM_FILTER_CONDITION0 cond{};
-        cond.fieldKey = kConditionRemoteAddress;
-        if (r.first == r.last) {
-            cond.matchType = FWP_MATCH_EQUAL;
-            if (v6) {
-                cond.conditionValue.type = FWP_BYTE_ARRAY16_TYPE;
-                cond.conditionValue.byteArray16 = &lo16;
-            } else {
-                cond.conditionValue.type = FWP_UINT32;
-                cond.conditionValue.uint32 = r.first.toIPv4Address();
-            }
-        } else {
-            cond.matchType = FWP_MATCH_RANGE;
-            cond.conditionValue.type = FWP_RANGE_TYPE;
-            cond.conditionValue.rangeValue = &range;
-            if (v6) {
-                range.valueLow.type = range.valueHigh.type = FWP_BYTE_ARRAY16_TYPE;
-                range.valueLow.byteArray16 = &lo16;
-                range.valueHigh.byteArray16 = &hi16;
-            } else {
-                range.valueLow.type = range.valueHigh.type = FWP_UINT32;
-                range.valueLow.uint32 = r.first.toIPv4Address();
-                range.valueHigh.uint32 = r.last.toIPv4Address();
-            }
-        }
+                // The remote address: equal to one address, or within a range.
+                // IPv4 values are host-order integers, IPv6 ones network-order
+                // bytes.
+                FWPM_FILTER_CONDITION0 &ac = conds[n++];
+                ac.fieldKey = kConditionRemoteAddress;
+                if (v6) {
+                    const Q_IPV6ADDR x = e.address.first.toIPv6Address(), y = e.address.second.toIPv6Address();
+                    std::memcpy(lo16.byteArray16, x.c, 16);
+                    std::memcpy(hi16.byteArray16, y.c, 16);
+                }
+                if (e.address.first == e.address.second) {
+                    ac.matchType = FWP_MATCH_EQUAL;
+                    if (v6) {
+                        ac.conditionValue.type = FWP_BYTE_ARRAY16_TYPE;
+                        ac.conditionValue.byteArray16 = &lo16;
+                    } else {
+                        ac.conditionValue.type = FWP_UINT32;
+                        ac.conditionValue.uint32 = e.address.first.toIPv4Address();
+                    }
+                } else {
+                    ac.matchType = FWP_MATCH_RANGE;
+                    ac.conditionValue.type = FWP_RANGE_TYPE;
+                    ac.conditionValue.rangeValue = &addrRange;
+                    if (v6) {
+                        addrRange.valueLow.type = addrRange.valueHigh.type = FWP_BYTE_ARRAY16_TYPE;
+                        addrRange.valueLow.byteArray16 = &lo16;
+                        addrRange.valueHigh.byteArray16 = &hi16;
+                    } else {
+                        addrRange.valueLow.type = addrRange.valueHigh.type = FWP_UINT32;
+                        addrRange.valueLow.uint32 = e.address.first.toIPv4Address();
+                        addrRange.valueHigh.uint32 = e.address.second.toIPv4Address();
+                    }
+                }
 
-        for (int i = 0; i < nLayers; ++i) {
-            FWPM_FILTER0 filter{};
-            filter.displayData.name = kName;
-            filter.layerKey = *layers[i];
-            filter.subLayerKey = static_cast<GUID>(m_subLayer);
-            filter.weight.type = FWP_EMPTY;   // ordered by the platform within our sublayer
-            filter.numFilterConditions = 1;
-            filter.filterCondition = &cond;
-            filter.action.type = FWP_ACTION_BLOCK;
-            UINT64 id = 0;
-            rc = FwpmFilterAdd0(engine, &filter, nullptr, &id);
-            if (rc != ERROR_SUCCESS) {
-                const QString what = r.first == r.last ? r.first.toString()
-                                                       : r.first.toString() + u'-' + r.last.toString();
-                return fail(QCoreApplication::translate("IpBlocker", "cannot add the filter for %1 (error %2)").arg(what, hex(rc)));
+                // The port of the side being connected to: the remote port when
+                // this computer starts the traffic, the local port otherwise.
+                if (e.hasPorts()) {
+                    FWPM_FILTER_CONDITION0 &pc = conds[n++];
+                    pc.fieldKey = outbound ? kConditionRemotePort : kConditionLocalPort;
+                    if (e.ports.first == e.ports.second) {
+                        pc.matchType = FWP_MATCH_EQUAL;
+                        pc.conditionValue.type = FWP_UINT16;
+                        pc.conditionValue.uint16 = e.ports.first;
+                    } else {
+                        portRange.valueLow.type = portRange.valueHigh.type = FWP_UINT16;
+                        portRange.valueLow.uint16 = e.ports.first;
+                        portRange.valueHigh.uint16 = e.ports.second;
+                        pc.matchType = FWP_MATCH_RANGE;
+                        pc.conditionValue.type = FWP_RANGE_TYPE;
+                        pc.conditionValue.rangeValue = &portRange;
+                    }
+                }
+
+                // The protocol. All with a port means TCP or UDP (WFP ORs
+                // conditions on the same field); at the ALE layers ICMP's type
+                // and code sit in the port fields, so a port alone would not do.
+                const auto addProtocol = [&](UINT8 proto) {
+                    FWPM_FILTER_CONDITION0 &c = conds[n++];
+                    c.fieldKey = kConditionProtocol;
+                    c.matchType = FWP_MATCH_EQUAL;
+                    c.conditionValue.type = FWP_UINT8;
+                    c.conditionValue.uint8 = proto;
+                };
+                if (e.protocol == IpProtocol::Tcp)
+                    addProtocol(6);
+                else if (e.protocol == IpProtocol::Udp)
+                    addProtocol(17);
+                else if (e.hasPorts()) {
+                    addProtocol(6);
+                    addProtocol(17);
+                }
+
+                FWPM_FILTER0 filter{};
+                filter.displayData.name = kName;
+                filter.layerKey = layer;
+                filter.subLayerKey = static_cast<GUID>(m_subLayer);
+                filter.weight.type = FWP_UINT64;
+                filter.weight.uint64 = &weight;
+                filter.numFilterConditions = n;
+                filter.filterCondition = conds;
+                filter.action.type = r.action == IpRuleAction::Allow ? FWP_ACTION_PERMIT : FWP_ACTION_BLOCK;
+                UINT64 id = 0;
+                rc = FwpmFilterAdd0(engine, &filter, nullptr, &id);
+                if (rc != ERROR_SUCCESS)
+                    return fail(QCoreApplication::translate("IpBlocker", "cannot add the filter for rule %1 (error %2)").arg(r.name, hex(rc)));
+                added.push_back(id);
+                if (r.action == IpRuleAction::Block) {   // only blocks drop traffic
+                    FilterInfo fi;
+                    fi.rule = r.name;
+                    fi.outbound = outbound;
+                    addedInfo.insert(id, fi);
+                }
             }
-            added.push_back(id);
-            FilterInfo fi;
-            fi.rule = r.rule;
-            fi.outbound = layers[i] == &kLayerConnectV4 || layers[i] == &kLayerConnectV6;
-            addedInfo.insert(id, fi);
         }
     }
 
@@ -307,13 +363,8 @@ bool IpBlocker::apply(const QList<IpBlockRange> &ranges, QString *error)
     return true;
 }
 
-bool IpBlocker::blocksOutbound(const QHostAddress &addr)
+bool IpBlocker::blocksOutbound(const QHostAddress &addr, quint16 port, IpProtocol protocol)
 {
-    if (addr.isNull())
-        return false;
     QMutexLocker lock(&g_mutex);
-    for (const IpBlockRange &r : g_active)
-        if (r.direction != BlockDirection::Inbound && ipblock::contains(r.first, r.last, addr))
-            return true;
-    return false;
+    return ipblock::blocks(g_active, addr, port, protocol, true);
 }

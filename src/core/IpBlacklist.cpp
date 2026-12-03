@@ -162,11 +162,98 @@ QString joinList(const QStringList &items)
     return items.join(QStringLiteral("; "));
 }
 
+bool parsePort(const QString &item, PortRange *range)
+{
+    const QString t = item.trimmed();
+    const qsizetype dash = t.indexOf(u'-');
+    bool okLo = false, okHi = false;
+    const uint lo = (dash < 0 ? t : t.left(dash)).trimmed().toUInt(&okLo);
+    const uint hi = dash < 0 ? lo : t.mid(dash + 1).trimmed().toUInt(&okHi);
+    if (dash < 0)
+        okHi = okLo;
+    if (!okLo || !okHi || lo < 1 || hi > 65535 || lo > hi)
+        return false;
+    *range = {quint16(lo), quint16(hi)};
+    return true;
+}
+
+bool parseEntry(const QString &item, IpFilterEntry *entry)
+{
+    const QString t = item.trimmed();
+    IpFilterEntry e;
+    QString addr, rest;
+    bool hasRest = false;
+    if (t.startsWith(u'[')) {   // "[IPv6...]:port:protocol"
+        const qsizetype close = t.indexOf(u']');
+        if (close < 0)
+            return false;
+        addr = t.mid(1, close - 1);
+        const QString after = t.mid(close + 1);
+        if (!after.isEmpty()) {
+            if (!after.startsWith(u':'))
+                return false;
+            rest = after.mid(1);
+            hasRest = true;
+        }
+    } else if (parse(t, &e.address.first, &e.address.second)) {
+        // A whole address, CIDR block or range: IPv4, or IPv6 without brackets.
+        *entry = e;
+        return true;
+    } else {   // "IPv4...:port:protocol"
+        const qsizetype colon = t.indexOf(u':');
+        if (colon < 0)
+            return false;
+        addr = t.left(colon);
+        rest = t.mid(colon + 1);
+        hasRest = true;
+    }
+    if (!parse(addr, &e.address.first, &e.address.second))
+        return false;
+    if (hasRest) {
+        const QStringList parts = rest.split(u':');
+        if (parts.size() > 2)
+            return false;
+        const QString port = parts.value(0).trimmed();
+        if (!port.isEmpty() && port != QLatin1String("*") && !parsePort(port, &e.ports))
+            return false;
+        const QString proto = parts.value(1).trimmed().toLower();
+        if (proto == QLatin1String("tcp"))
+            e.protocol = IpProtocol::Tcp;
+        else if (proto == QLatin1String("udp"))
+            e.protocol = IpProtocol::Udp;
+        else if (!proto.isEmpty() && proto != QLatin1String("all"))
+            return false;
+    }
+    *entry = e;
+    return true;
+}
+
 bool contains(const QHostAddress &first, const QHostAddress &last, const QHostAddress &addr)
 {
     Bits lo, hi, x;
     return toBits(first, &lo) && toBits(last, &hi) && toBits(addr, &x) && lo.bits == x.bits && hi.bits == x.bits
            && compare(lo, x) <= 0 && compare(x, hi) <= 0;
+}
+
+bool blocks(const QList<IpFilterRule> &rules, const QHostAddress &addr, quint16 port, IpProtocol protocol, bool outbound)
+{
+    if (addr.isNull())
+        return false;
+    for (const IpFilterRule &r : rules) {
+        if (r.direction == (outbound ? BlockDirection::Inbound : BlockDirection::Outbound))
+            continue;   // not this direction
+        for (const IpFilterEntry &e : r.entries) {
+            // An entry with a port is TCP and/or UDP; one without is every
+            // protocol unless it names one.
+            if (e.protocol != IpProtocol::Any ? e.protocol != protocol : (e.hasPorts() && protocol == IpProtocol::Any))
+                continue;
+            if (e.hasPorts() && (port < e.ports.first || port > e.ports.second))
+                continue;
+            if (contains(e.address.first, e.address.second, addr))
+                return r.action == IpRuleAction::Block;
+        }
+    }
+    return false;
 }
 
 QString directionToString(BlockDirection d)
@@ -188,6 +275,36 @@ BlockDirection directionFromString(const QString &s)
     return BlockDirection::Both;
 }
 
+QString actionToString(IpRuleAction a)
+{
+    return a == IpRuleAction::Allow ? QStringLiteral("allow") : QStringLiteral("block");
+}
+
+IpRuleAction actionFromString(const QString &s)
+{
+    return s == QLatin1String("allow") ? IpRuleAction::Allow : IpRuleAction::Block;
+}
+
+QString protocolToString(IpProtocol p)
+{
+    switch (p) {
+    case IpProtocol::Tcp: return QStringLiteral("tcp");
+    case IpProtocol::Udp: return QStringLiteral("udp");
+    case IpProtocol::Any: break;
+    }
+    return QStringLiteral("all");
+}
+
+IpProtocol protocolFromString(const QString &s)
+{
+    const QString v = s.toLower();
+    if (v == QLatin1String("tcp"))
+        return IpProtocol::Tcp;
+    if (v == QLatin1String("udp"))
+        return IpProtocol::Udp;
+    return IpProtocol::Any;
+}
+
 } // namespace ipblock
 
 IpBlacklist IpBlacklist::load()
@@ -204,6 +321,7 @@ IpBlacklist IpBlacklist::load()
         r.name = s.value(QStringLiteral("name")).toString();
         r.addresses = s.value(QStringLiteral("addresses")).toString().trimmed();
         r.direction = ipblock::directionFromString(s.value(QStringLiteral("direction")).toString());
+        r.action = ipblock::actionFromString(s.value(QStringLiteral("action")).toString());
         bl.rules.append(r);
     }
     s.endArray();
@@ -225,27 +343,31 @@ void IpBlacklist::save() const
         s.setValue(QStringLiteral("name"), r.name);
         s.setValue(QStringLiteral("addresses"), r.addresses);
         s.setValue(QStringLiteral("direction"), ipblock::directionToString(r.direction));
+        s.setValue(QStringLiteral("action"), ipblock::actionToString(r.action));
     }
     s.endArray();
     s.endGroup();
 }
 
-QList<IpBlockRange> IpBlacklist::activeRanges() const
+QList<IpFilterRule> IpBlacklist::activeRules() const
 {
-    QList<IpBlockRange> out;
+    QList<IpFilterRule> out;
     if (!enabled)
         return out;
     for (const IpBlockRule &r : rules) {
         if (!r.enabled)
             continue;
+        IpFilterRule f;
+        f.name = r.name;
+        f.action = r.action;
+        f.direction = r.direction;
         for (const QString &item : ipblock::splitList(r.addresses)) {
-            IpBlockRange range;
-            if (ipblock::parse(item, &range.first, &range.last)) {
-                range.direction = r.direction;
-                range.rule = r.name;
-                out.append(range);
-            }
+            IpFilterEntry e;
+            if (ipblock::parseEntry(item, &e))   // invalid ones only from a hand-edited WinRoute.ini
+                f.entries.append(e);
         }
+        if (!f.entries.isEmpty())
+            out.append(f);
     }
     return out;
 }

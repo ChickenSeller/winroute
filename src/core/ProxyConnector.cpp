@@ -130,8 +130,8 @@ void ProxyConnector::connectFirst()
     // never appears on this computer's wire, so every address known here is
     // checked. A name the proxy resolves cannot be.
     for (const Endpoint &e : m_endpoints) {
-        if (IpBlocker::blocksOutbound(e.ip)) {
-            fail(QCoreApplication::translate("ProxyConnector", "%1 is blocked by the IP blacklist").arg(e.ip.toString()));
+        if (IpBlocker::blocksOutbound(e.ip, e.port, IpProtocol::Tcp)) {
+            fail(QCoreApplication::translate("ProxyConnector", "%1 is blocked by the IP filter").arg(e.ip.toString()));
             return;
         }
     }

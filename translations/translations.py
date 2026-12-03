@@ -1160,58 +1160,61 @@ T = {
     "Proxy gateway: %1 down | %2 up": ("代理网关：下行 %1 | 上行 %2", "プロキシゲートウェイ：下り %1 | 上り %2"),
     # Log lines of the proxy gateway's connections.
     "[Gateway] %1": ("[代理网关] %1", "[ゲートウェイ] %1"),
-    # ---- IP blacklist ----
-    "IP Blacklist": ("IP 黑名单", "IP ブラックリスト"),
-    "Refuse all traffic with chosen IP addresses and ranges, inbound and outbound, whichever capture driver is in use.":
-        ("拒绝与指定 IP 地址和网段之间的全部入站、出站流量，不论使用哪种拦截驱动。",
-         "指定した IP アドレスや範囲との受信・送信のすべての通信を、どのキャプチャドライバーを使っていても拒否します。"),
-    "Block traffic to and from chosen addresses": ("阻断与指定地址之间的流量", "指定したアドレスとの通信を遮断します"),
-    "Enable the IP &blacklist": ("启用 IP 黑名单(&B)", "IP ブラックリストを有効にする(&B)"),
-    "Traffic with the addresses below is refused by Windows' own filtering platform, whichever capture driver is in use and before any rule or proxy applies, WinRoute's own connections and the proxy gateway included. A rule lists any number of addresses, CIDR blocks (10.0.0.0/8) and ranges (1.2.3.4-1.2.3.200), IPv4 or IPv6, and matches the remote end of the traffic.":
-        ("与下列地址之间的流量由 Windows 自带的过滤平台拒绝，不论使用哪种拦截驱动，且先于任何规则或代理生效，WinRoute 自身的连接和代理网关也不例外。每条规则可列出任意多个地址、CIDR 网段（10.0.0.0/8）和地址范围（1.2.3.4-1.2.3.200），支持 IPv4 和 IPv6，匹配的是流量的远端。",
-         "以下のアドレスとの通信は、どのキャプチャドライバーを使っていても、どのルールやプロキシよりも先に Windows 自身のフィルタリングプラットフォームが拒否します。WinRoute 自身の接続やプロキシゲートウェイも例外ではありません。ルールには任意の数のアドレス、CIDR ブロック（10.0.0.0/8）、アドレス範囲（1.2.3.4-1.2.3.200）を IPv4・IPv6 で指定でき、通信の相手側に一致します。"),
+    # ---- IP filter (black/white list) ----
+    "IP Filter": ("IP 黑白名单", "IP フィルター"),
+    "IP Filter Rule": ("IP 黑白名单规则", "IP フィルターのルール"),
+    "Block or allow traffic with chosen IP addresses and ranges, inbound and outbound, whichever capture driver is in use.":
+        ("阻止或放行与指定 IP 地址和网段之间的入站、出站流量，不论使用哪种拦截驱动。",
+         "指定した IP アドレスや範囲との受信・送信の通信を、どのキャプチャドライバーを使っていてもブロックまたは許可します。"),
+    "Block or allow traffic with chosen addresses": ("阻止或放行与指定地址之间的流量", "指定したアドレスとの通信をブロックまたは許可します"),
+    "Enable the IP &filter": ("启用 IP 黑白名单(&F)", "IP フィルターを有効にする(&F)"),
+    "Rules are matched from the top, and the first rule that matches decides: Block refuses the traffic, Allow lets it through, exempting it from the Block rules below. Traffic no rule matches is allowed. A rule lists any number of addresses, CIDR blocks (10.0.0.0/8) and ranges (1.2.3.4-1.2.3.200), IPv4 or IPv6, each optionally narrowed to a port and a protocol, and matches the remote end of the traffic. Windows' own filtering platform enforces them, whichever capture driver is in use, WinRoute's own connections and the proxy gateway included.":
+        ("规则从上到下匹配，由第一条匹配的规则决定：阻止即拒绝该流量，放行即允许通过，并使其不再受下方阻止规则的约束。不匹配任何规则的流量一律放行。每条规则可列出任意多个地址、CIDR 网段（10.0.0.0/8）和地址范围（1.2.3.4-1.2.3.200），支持 IPv4 和 IPv6，每项还可限定端口和协议，匹配的是流量的远端。规则由 Windows 自带的过滤平台执行，不论使用哪种拦截驱动，WinRoute 自身的连接和代理网关也不例外。",
+         "ルールは上から順に照合し、最初に一致したルールで決まります。ブロックは通信を拒否し、許可は通信を通して、その下のブロックルールの対象外にします。どのルールにも一致しない通信は許可されます。ルールには任意の数のアドレス、CIDR ブロック（10.0.0.0/8）、アドレス範囲（1.2.3.4-1.2.3.200）を IPv4・IPv6 で指定でき、各項目をポートとプロトコルで絞り込めます。通信の相手側に一致します。どのキャプチャドライバーを使っていても Windows 自身のフィルタリングプラットフォームが適用し、WinRoute 自身の接続やプロキシゲートウェイも例外ではありません。"),
+    "Allow": ("放行", "許可"),
     "Addresses": ("地址", "アドレス"),
     "Direction": ("方向", "方向"),
+    "Direction:": ("方向：", "方向："),
     "&Add...": ("添加(&A)...", "追加(&A)..."),
     "&Edit...": ("编辑(&E)...", "編集(&E)..."),
     "C&lone": ("复制(&L)", "複製(&L)"),
     "&Remove": ("删除(&R)", "削除(&R)"),
     "%1 item(s)": ("%1 项", "%1 件"),
     "Ignored, not valid: %1": ("以下无效，已忽略：%1", "無効のため無視：%1"),
-    "IP Blacklist Rule": ("IP 黑名单规则", "IP ブラックリストのルール"),
     "Addresses:": ("地址：", "アドレス："),
-    "Any number of addresses, CIDR blocks and ranges, separated by semicolons, commas, spaces or new lines. Text after # on a line is a comment.":
-        ("任意多个地址、CIDR 网段和地址范围，以分号、逗号、空格或换行分隔。一行中 # 之后的文字为注释。",
-         "任意の数のアドレス、CIDR ブロック、アドレス範囲を、セミコロン、カンマ、空白、改行で区切って入力します。行の # 以降はコメントです。"),
+    "Any number of entries, separated by semicolons, commas, spaces or new lines. An entry is an address, CIDR block or range, optionally followed by :port or :port range and :tcp, :udp or :all, such as 10.0.0.0/8:443:tcp; leaving them out means every port and protocol. Put IPv6 in brackets before a port: [2001:db8::1]:443. Text after # on a line is a comment.":
+        ("任意多项，以分号、逗号、空格或换行分隔。每项为地址、CIDR 网段或地址范围，后面可接 :端口 或 :端口段，以及 :tcp、:udp 或 :all，如 10.0.0.0/8:443:tcp；不写则为所有端口和协议。IPv6 后接端口时须加方括号：[2001:db8::1]:443。一行中 # 之后的文字为注释。",
+         "任意の数の項目を、セミコロン、カンマ、空白、改行で区切って入力します。項目はアドレス、CIDR ブロック、アドレス範囲で、後ろに :ポート または :ポート範囲 と :tcp、:udp、:all を続けられます（例：10.0.0.0/8:443:tcp）。省略するとすべてのポートとプロトコルです。IPv6 の後にポートを書くときは角かっこで囲みます：[2001:db8::1]:443。行の # 以降はコメントです。"),
+    "Block refuses the traffic. Allow lets it through, exempting it from the Block rules below.":
+        ("阻止即拒绝该流量；放行即允许通过，并使其不再受下方阻止规则的约束。", "ブロックは通信を拒否します。許可は通信を通し、その下のブロックルールの対象外にします。"),
     "Outbound: traffic this computer starts (connections it opens, datagrams it sends).\nInbound: traffic started from outside (connections to this computer, datagrams it receives first).":
         ("出站：本机发起的流量（本机建立的连接、发出的数据报）。\n入站：外部发起的流量（连到本机的连接、先收到的数据报）。",
          "送信：このコンピューターが開始する通信（開く接続、送るデータグラム）。\n受信：外部から開始される通信（このコンピューターへの接続、先に受け取るデータグラム）。"),
-    "Block:": ("阻断：", "遮断："),
     "Inbound and outbound": ("入站和出站", "受信と送信"),
     "Outbound only": ("仅出站", "送信のみ"),
     "Inbound only": ("仅入站", "受信のみ"),
-    "These are not valid addresses, CIDR blocks or ranges:\n\n%1":
-        ("以下不是有效的地址、CIDR 网段或地址范围：\n\n%1", "次は有効なアドレス、CIDR ブロック、範囲ではありません：\n\n%1"),
-    "Please enter an address, a CIDR block or a range.": ("请输入地址、CIDR 网段或地址范围。", "アドレス、CIDR ブロック、または範囲を入力してください。"),
-    "IP blacklist: off": ("IP 黑名单：已关闭", "IP ブラックリスト：オフ"),
-    "IP blacklist: on, %1 address range(s) blocked": ("IP 黑名单：已开启，阻断 %1 个地址段", "IP ブラックリスト：オン、%1 個のアドレス範囲を遮断"),
-    "IP blacklist: %1": ("IP 黑名单：%1", "IP ブラックリスト：%1"),
-    "%1 is blocked by the IP blacklist": ("%1 已被 IP 黑名单阻断", "%1 は IP ブラックリストで遮断されています"),
-    "%1 - %2 blocked by the IP blacklist (UDP)": ("%1 - %2 已被 IP 黑名单阻断（UDP）", "%1 - %2 は IP ブラックリストで遮断されました（UDP）"),
+    "These are not valid entries:\n\n%1": ("以下不是有效的项：\n\n%1", "次は有効な項目ではありません：\n\n%1"),
+    "Please enter at least one entry, such as an address.": ("请至少输入一项，例如一个地址。", "少なくとも 1 つの項目（アドレスなど）を入力してください。"),
+    "IP filter: off": ("IP 黑白名单：已关闭", "IP フィルター：オフ"),
+    "IP filter: on, %1 rule(s) in force": ("IP 黑白名单：已开启，%1 条规则生效", "IP フィルター：オン、%1 件のルールを適用中"),
+    "IP filter: %1": ("IP 黑白名单：%1", "IP フィルター：%1"),
+    "IP filter: blocked traffic is not logged, as Windows' network event collection is off (\"netsh wfp set options netevents=on\" turns it on)":
+        ("IP 黑白名单：Windows 的网络事件收集已关闭，无法记录拦截情况（可用 \"netsh wfp set options netevents=on\" 开启）",
+         "IP フィルター：Windows のネットワークイベント収集がオフのため、遮断を記録できません（\"netsh wfp set options netevents=on\" でオンにできます）"),
+    "%1 is blocked by the IP filter": ("%1 已被 IP 黑白名单阻止", "%1 は IP フィルターでブロックされています"),
+    "%1 - %2 blocked by the IP filter (UDP)": ("%1 - %2 已被 IP 黑白名单阻止（UDP）", "%1 - %2 は IP フィルターでブロックされました（UDP）"),
+    "%1 - %2 matching IP filter rule %3 : blocked outbound %4": ("%1 - %2 匹配 IP 黑白名单规则 %3：已阻止出站 %4", "%1 - %2 が IP フィルターのルール %3 に一致：送信 %4 をブロック"),
+    "%1 - %2 matching IP filter rule %3 : blocked inbound %4": ("%1 - %2 匹配 IP 黑白名单规则 %3：已阻止入站 %4", "%1 - %2 が IP フィルターのルール %3 に一致：受信 %4 をブロック"),
+    " to local port %1": ("，目标为本机端口 %1", "、宛先はこのコンピューターのポート %1"),
+    " (%1 more identical blocks since the previous line, not logged separately)":
+        ("（与上一条记录之间另有 %1 次相同拦截未单独记录）", "（前回の記録との間に、個別に記録していない同じ遮断がさらに %1 回）"),
+    "(system)": ("（系统）", "（システム）"),
     "cannot open the Windows Filtering Platform (error %1)": ("无法打开 Windows 过滤平台（错误 %1）", "Windows フィルタリングプラットフォームを開けません（エラー %1）"),
     "cannot add the filtering sublayer (error %1)": ("无法添加过滤子层（错误 %1）", "フィルタリングのサブレイヤーを追加できません（エラー %1）"),
     "cannot start a filtering transaction (error %1)": ("无法开始过滤事务（错误 %1）", "フィルタリングのトランザクションを開始できません（エラー %1）"),
     "cannot remove a filter (error %1)": ("无法删除过滤器（错误 %1）", "フィルターを削除できません（エラー %1）"),
-    "cannot add the filter for %1 (error %2)": ("无法为 %1 添加过滤器（错误 %2）", "%1 のフィルターを追加できません（エラー %2）"),
+    "cannot add the filter for rule %1 (error %2)": ("无法为规则 %1 添加过滤器（错误 %2）", "ルール %1 のフィルターを追加できません（エラー %2）"),
     "cannot commit the filters (error %1)": ("无法提交过滤器（错误 %1）", "フィルターを確定できません（エラー %1）"),
-    "%1 - %2 matching IP blacklist rule %3 : blocked outbound %4": ("%1 - %2 匹配 IP 黑名单规则 %3：已阻断出站 %4", "%1 - %2 が IP ブラックリストのルール %3 に一致：送信 %4 を遮断"),
-    "%1 - %2 matching IP blacklist rule %3 : blocked inbound %4": ("%1 - %2 匹配 IP 黑名单规则 %3：已阻断入站 %4", "%1 - %2 が IP ブラックリストのルール %3 に一致：受信 %4 を遮断"),
-    " (%1 more identical blocks since the previous line, not logged separately)":
-        ("（与上一条记录之间另有 %1 次相同拦截未单独记录）", "（前回の記録との間に、個別に記録していない同じ遮断がさらに %1 回）"),
-    "(system)": ("（系统）", "（システム）"),
-    "IP blacklist: blocked traffic is not logged, as Windows' network event collection is off (\"netsh wfp set options netevents=on\" turns it on)":
-        ("IP 黑名单：Windows 的网络事件收集已关闭，无法记录拦截情况（可用 \"netsh wfp set options netevents=on\" 开启）",
-         "IP ブラックリスト：Windows のネットワークイベント収集がオフのため、遮断を記録できません（\"netsh wfp set options netevents=on\" でオンにできます）"),
 }
 
 

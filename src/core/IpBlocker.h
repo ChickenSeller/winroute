@@ -38,7 +38,7 @@ public:
     // (no moment without them); an empty list removes them all. Returns false
     // with *error set when the filtering platform refuses; the user-mode check
     // follows the ranges either way.
-    bool apply(const QList<IpBlockRange> &ranges, QString *error);
+    bool apply(const QList<IpFilterRule> &rules, QString *error);
 
     // The number of filters in force.
     int filterCount() const { return int(m_filterIds.size()); }
@@ -49,9 +49,10 @@ public:
     // WinRoute never changes that system-wide setting itself.
     bool logsBlockedTraffic() const { return m_logging; }
 
-    // Whether WinRoute itself must not connect to this address: it lies in a
-    // range of the blacklist in force that blocks outbound traffic.
-    static bool blocksOutbound(const QHostAddress &addr);
+    // Whether WinRoute itself must not send this traffic: the first rule in
+    // force that matches it outbound (address, port, protocol: Tcp or Udp) is a
+    // Block rule.
+    static bool blocksOutbound(const QHostAddress &addr, quint16 port, IpProtocol protocol);
 
     // Internal: a net event from Windows (FWPM_NET_EVENT1), on its own thread.
     void handleNetEvent(const void *event);

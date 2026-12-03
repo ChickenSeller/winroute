@@ -1061,18 +1061,6 @@ Continue?</source>
       <translation>受信と送信</translation>
     </message>
     <message>
-      <source>IP Blacklist</source>
-      <translation>IP ブラックリスト</translation>
-    </message>
-    <message>
-      <source>Enable the IP &amp;blacklist</source>
-      <translation>IP ブラックリストを有効にする(&amp;B)</translation>
-    </message>
-    <message>
-      <source>Traffic with the addresses below is refused by Windows' own filtering platform, whichever capture driver is in use and before any rule or proxy applies, WinRoute's own connections and the proxy gateway included. A rule lists any number of addresses, CIDR blocks (10.0.0.0/8) and ranges (1.2.3.4-1.2.3.200), IPv4 or IPv6, and matches the remote end of the traffic.</source>
-      <translation>以下のアドレスとの通信は、どのキャプチャドライバーを使っていても、どのルールやプロキシよりも先に Windows 自身のフィルタリングプラットフォームが拒否します。WinRoute 自身の接続やプロキシゲートウェイも例外ではありません。ルールには任意の数のアドレス、CIDR ブロック（10.0.0.0/8）、アドレス範囲（1.2.3.4-1.2.3.200）を IPv4・IPv6 で指定でき、通信の相手側に一致します。</translation>
-    </message>
-    <message>
       <source>Name</source>
       <translation>名前</translation>
     </message>
@@ -1097,16 +1085,8 @@ Continue?</source>
       <translation>（コピー）</translation>
     </message>
     <message>
-      <source>IP Blacklist Rule</source>
-      <translation>IP ブラックリストのルール</translation>
-    </message>
-    <message>
       <source>Name:</source>
       <translation>名前：</translation>
-    </message>
-    <message>
-      <source>Any number of addresses, CIDR blocks and ranges, separated by semicolons, commas, spaces or new lines. Text after # on a line is a comment.</source>
-      <translation>任意の数のアドレス、CIDR ブロック、アドレス範囲を、セミコロン、カンマ、空白、改行で区切って入力します。行の # 以降はコメントです。</translation>
     </message>
     <message>
       <source>Outbound: traffic this computer starts (connections it opens, datagrams it sends).
@@ -1115,12 +1095,40 @@ Inbound: traffic started from outside (connections to this computer, datagrams i
 受信：外部から開始される通信（このコンピューターへの接続、先に受け取るデータグラム）。</translation>
     </message>
     <message>
+      <source>Direction:</source>
+      <translation>方向：</translation>
+    </message>
+    <message>
       <source>Please enter the rule name.</source>
       <translation>ルール名を入力してください。</translation>
     </message>
     <message>
       <source>Direction</source>
       <translation>方向</translation>
+    </message>
+    <message>
+      <source>Allow</source>
+      <translation>許可</translation>
+    </message>
+    <message>
+      <source>Block</source>
+      <translation>ブロック</translation>
+    </message>
+    <message>
+      <source>IP Filter</source>
+      <translation>IP フィルター</translation>
+    </message>
+    <message>
+      <source>Enable the IP &amp;filter</source>
+      <translation>IP フィルターを有効にする(&amp;F)</translation>
+    </message>
+    <message>
+      <source>Rules are matched from the top, and the first rule that matches decides: Block refuses the traffic, Allow lets it through, exempting it from the Block rules below. Traffic no rule matches is allowed. A rule lists any number of addresses, CIDR blocks (10.0.0.0/8) and ranges (1.2.3.4-1.2.3.200), IPv4 or IPv6, each optionally narrowed to a port and a protocol, and matches the remote end of the traffic. Windows' own filtering platform enforces them, whichever capture driver is in use, WinRoute's own connections and the proxy gateway included.</source>
+      <translation>ルールは上から順に照合し、最初に一致したルールで決まります。ブロックは通信を拒否し、許可は通信を通して、その下のブロックルールの対象外にします。どのルールにも一致しない通信は許可されます。ルールには任意の数のアドレス、CIDR ブロック（10.0.0.0/8）、アドレス範囲（1.2.3.4-1.2.3.200）を IPv4・IPv6 で指定でき、各項目をポートとプロトコルで絞り込めます。通信の相手側に一致します。どのキャプチャドライバーを使っていても Windows 自身のフィルタリングプラットフォームが適用し、WinRoute 自身の接続やプロキシゲートウェイも例外ではありません。</translation>
+    </message>
+    <message>
+      <source>Action</source>
+      <translation>アクション</translation>
     </message>
     <message>
       <source>&amp;Add...</source>
@@ -1139,24 +1147,44 @@ Inbound: traffic started from outside (connections to this computer, datagrams i
       <translation>削除(&amp;R)</translation>
     </message>
     <message>
+      <source>Move up</source>
+      <translation>上へ移動</translation>
+    </message>
+    <message>
+      <source>Move down</source>
+      <translation>下へ移動</translation>
+    </message>
+    <message>
+      <source>IP Filter Rule</source>
+      <translation>IP フィルターのルール</translation>
+    </message>
+    <message>
       <source>Addresses:</source>
       <translation>アドレス：</translation>
     </message>
     <message>
-      <source>Block:</source>
-      <translation>遮断：</translation>
+      <source>Any number of entries, separated by semicolons, commas, spaces or new lines. An entry is an address, CIDR block or range, optionally followed by :port or :port range and :tcp, :udp or :all, such as 10.0.0.0/8:443:tcp; leaving them out means every port and protocol. Put IPv6 in brackets before a port: [2001:db8::1]:443. Text after # on a line is a comment.</source>
+      <translation>任意の数の項目を、セミコロン、カンマ、空白、改行で区切って入力します。項目はアドレス、CIDR ブロック、アドレス範囲で、後ろに :ポート または :ポート範囲 と :tcp、:udp、:all を続けられます（例：10.0.0.0/8:443:tcp）。省略するとすべてのポートとプロトコルです。IPv6 の後にポートを書くときは角かっこで囲みます：[2001:db8::1]:443。行の # 以降はコメントです。</translation>
     </message>
     <message>
-      <source>These are not valid addresses, CIDR blocks or ranges:
+      <source>Block refuses the traffic. Allow lets it through, exempting it from the Block rules below.</source>
+      <translation>ブロックは通信を拒否します。許可は通信を通し、その下のブロックルールの対象外にします。</translation>
+    </message>
+    <message>
+      <source>Action:</source>
+      <translation>アクション：</translation>
+    </message>
+    <message>
+      <source>These are not valid entries:
 
 %1</source>
-      <translation>次は有効なアドレス、CIDR ブロック、範囲ではありません：
+      <translation>次は有効な項目ではありません：
 
 %1</translation>
     </message>
     <message>
-      <source>Please enter an address, a CIDR block or a range.</source>
-      <translation>アドレス、CIDR ブロック、または範囲を入力してください。</translation>
+      <source>Please enter at least one entry, such as an address.</source>
+      <translation>少なくとも 1 つの項目（アドレスなど）を入力してください。</translation>
     </message>
   </context>
   <context>
@@ -1174,12 +1202,20 @@ Inbound: traffic started from outside (connections to this computer, datagrams i
       <translation>（システム）</translation>
     </message>
     <message>
-      <source>%1 - %2 matching IP blacklist rule %3 : blocked outbound %4</source>
-      <translation>%1 - %2 が IP ブラックリストのルール %3 に一致：送信 %4 を遮断</translation>
+      <source>%1 - %2 matching IP filter rule %3 : blocked outbound %4</source>
+      <translation>%1 - %2 が IP フィルターのルール %3 に一致：送信 %4 をブロック</translation>
     </message>
     <message>
-      <source>%1 - %2 matching IP blacklist rule %3 : blocked inbound %4</source>
-      <translation>%1 - %2 が IP ブラックリストのルール %3 に一致：受信 %4 を遮断</translation>
+      <source>%1 - %2 matching IP filter rule %3 : blocked inbound %4</source>
+      <translation>%1 - %2 が IP フィルターのルール %3 に一致：受信 %4 をブロック</translation>
+    </message>
+    <message>
+      <source> to local port %1</source>
+      <translation>、宛先はこのコンピューターのポート %1</translation>
+    </message>
+    <message>
+      <source>cannot add the filter for rule %1 (error %2)</source>
+      <translation>ルール %1 のフィルターを追加できません（エラー %2）</translation>
     </message>
     <message>
       <source> (%1 more identical blocks since the previous line, not logged separately)</source>
@@ -1192,10 +1228,6 @@ Inbound: traffic started from outside (connections to this computer, datagrams i
     <message>
       <source>cannot remove a filter (error %1)</source>
       <translation>フィルターを削除できません（エラー %1）</translation>
-    </message>
-    <message>
-      <source>cannot add the filter for %1 (error %2)</source>
-      <translation>%1 のフィルターを追加できません（エラー %2）</translation>
     </message>
     <message>
       <source>cannot commit the filters (error %1)</source>
@@ -1616,14 +1648,6 @@ Inbound: traffic started from outside (connections to this computer, datagrams i
       <translation>他のマシンがこのマシン経由でネットワークにアクセスできるようにします</translation>
     </message>
     <message>
-      <source>IP Blacklist</source>
-      <translation>IP ブラックリスト</translation>
-    </message>
-    <message>
-      <source>Block traffic to and from chosen addresses</source>
-      <translation>指定したアドレスとの通信を遮断します</translation>
-    </message>
-    <message>
       <source>Connections</source>
       <translation>接続</translation>
     </message>
@@ -1746,22 +1770,6 @@ This cannot be undone. Continue?</source>
       <translation>設定を初期化しました。WinRoute を再起動します</translation>
     </message>
     <message>
-      <source>IP blacklist: %1</source>
-      <translation>IP ブラックリスト：%1</translation>
-    </message>
-    <message>
-      <source>IP blacklist: on, %1 address range(s) blocked</source>
-      <translation>IP ブラックリスト：オン、%1 個のアドレス範囲を遮断</translation>
-    </message>
-    <message>
-      <source>IP blacklist: blocked traffic is not logged, as Windows' network event collection is off ("netsh wfp set options netevents=on" turns it on)</source>
-      <translation>IP ブラックリスト：Windows のネットワークイベント収集がオフのため、遮断を記録できません（"netsh wfp set options netevents=on" でオンにできます）</translation>
-    </message>
-    <message>
-      <source>IP blacklist: off</source>
-      <translation>IP ブラックリスト：オフ</translation>
-    </message>
-    <message>
       <source>Did You Know?</source>
       <translation>ご存じですか</translation>
     </message>
@@ -1808,10 +1816,6 @@ This cannot be undone. Continue?</source>
     <message>
       <source>Let other machines use this computer as an HTTP or SOCKS5 proxy to reach the network.</source>
       <translation>他のマシンがこのコンピューターを HTTP または SOCKS5 プロキシとして使い、ネットワークにアクセスできるようにします。</translation>
-    </message>
-    <message>
-      <source>Refuse all traffic with chosen IP addresses and ranges, inbound and outbound, whichever capture driver is in use.</source>
-      <translation>指定した IP アドレスや範囲との受信・送信のすべての通信を、どのキャプチャドライバーを使っていても拒否します。</translation>
     </message>
     <message>
       <source>%1 signatures — click for details</source>
@@ -1956,6 +1960,22 @@ Hint: WinRoute automatically loads the most recently used profile on start.</sou
       <translation>チェーン %1</translation>
     </message>
     <message>
+      <source>IP filter: %1</source>
+      <translation>IP フィルター：%1</translation>
+    </message>
+    <message>
+      <source>IP filter: on, %1 rule(s) in force</source>
+      <translation>IP フィルター：オン、%1 件のルールを適用中</translation>
+    </message>
+    <message>
+      <source>IP filter: blocked traffic is not logged, as Windows' network event collection is off ("netsh wfp set options netevents=on" turns it on)</source>
+      <translation>IP フィルター：Windows のネットワークイベント収集がオフのため、遮断を記録できません（"netsh wfp set options netevents=on" でオンにできます）</translation>
+    </message>
+    <message>
+      <source>IP filter: off</source>
+      <translation>IP フィルター：オフ</translation>
+    </message>
+    <message>
       <source>Version %1</source>
       <translation>バージョン %1</translation>
     </message>
@@ -1998,6 +2018,18 @@ Hint: WinRoute automatically loads the most recently used profile on start.</sou
     <message>
       <source>Set up the upstream SOCKS/HTTPS proxies this machine routes traffic through, and chain them together.</source>
       <translation>このマシンがトラフィックを転送する上流プロキシ（SOCKS/HTTPS）を設定し、チェーンにまとめられます。</translation>
+    </message>
+    <message>
+      <source>IP Filter</source>
+      <translation>IP フィルター</translation>
+    </message>
+    <message>
+      <source>Block or allow traffic with chosen IP addresses and ranges, inbound and outbound, whichever capture driver is in use.</source>
+      <translation>指定した IP アドレスや範囲との受信・送信の通信を、どのキャプチャドライバーを使っていてもブロックまたは許可します。</translation>
+    </message>
+    <message>
+      <source>Block or allow traffic with chosen addresses</source>
+      <translation>指定したアドレスとの通信をブロックまたは許可します</translation>
     </message>
     <message>
       <source>The driver is not signed, or its signature could not be read.</source>
@@ -2549,8 +2581,8 @@ localhost; *.example.com; %ComputerName%; %SimpleHostnames%</translation>
       <translation>接続が閉じられました</translation>
     </message>
     <message>
-      <source>%1 is blocked by the IP blacklist</source>
-      <translation>%1 は IP ブラックリストで遮断されています</translation>
+      <source>%1 is blocked by the IP filter</source>
+      <translation>%1 は IP フィルターでブロックされています</translation>
     </message>
     <message>
       <source>Connected to proxy %1</source>
@@ -3406,16 +3438,16 @@ Default ルールが %1 を使用するように変更されます。
       <translation>%1 - %2 ルール %3 に一致：直接接続（UDP）、アダプター %4</translation>
     </message>
     <message>
+      <source>%1 - %2 blocked by the IP filter (UDP)</source>
+      <translation>%1 - %2 は IP フィルターでブロックされました（UDP）</translation>
+    </message>
+    <message>
       <source>network adapter %1 is not available</source>
       <translation>ネットワークアダプター %1 が使えません</translation>
     </message>
     <message>
       <source>%1 - %2 UDP could not resolve the host - %3</source>
       <translation>%1 - %2 UDP でホストを解決できません - %3</translation>
-    </message>
-    <message>
-      <source>%1 - %2 blocked by the IP blacklist (UDP)</source>
-      <translation>%1 - %2 は IP ブラックリストで遮断されました（UDP）</translation>
     </message>
     <message>
       <source>%1 - %2 UDP cannot use the proxy (%3); sending directly</source>

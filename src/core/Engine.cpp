@@ -134,9 +134,9 @@ void Engine::setProfile(const Profile &profile)
 
 bool Engine::applyBlacklist(const IpBlacklist &blacklist, QString *error)
 {
-    const QList<IpBlockRange> ranges = blacklist.activeRanges();
-    m_blacklistRanges = int(ranges.size());
-    return m_blocker.apply(ranges, error);
+    const QList<IpFilterRule> rules = blacklist.activeRules();
+    m_blacklistRules = int(rules.size());
+    return m_blocker.apply(rules, error);
 }
 
 bool Engine::applyGatewayConfig(const ProxyGateway::Config &config, QString *error)

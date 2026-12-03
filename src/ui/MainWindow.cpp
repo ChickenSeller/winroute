@@ -459,9 +459,9 @@ void MainWindow::createToolBar()
     connect(dns, &QAction::triggered, this, &MainWindow::showNameResolution);
     connect(checker, &QAction::triggered, this, &MainWindow::showProxyChecker);
     connect(proxyServer, &QAction::triggered, this, &MainWindow::showProxyServerSettings);
-    auto *blacklist = new QAction(icons::ipBlacklist(), tr("IP Blacklist"), this);
-    blacklist->setToolTip(tr("Refuse all traffic with chosen IP addresses and ranges, inbound and outbound, whichever capture driver is in use."));
-    blacklist->setStatusTip(tr("Block traffic to and from chosen addresses"));
+    auto *blacklist = new QAction(icons::ipBlacklist(), tr("IP Filter"), this);
+    blacklist->setToolTip(tr("Block or allow traffic with chosen IP addresses and ranges, inbound and outbound, whichever capture driver is in use."));
+    blacklist->setStatusTip(tr("Block or allow traffic with chosen addresses"));
     connect(blacklist, &QAction::triggered, this, &MainWindow::showIpBlacklist);
     m_toolBar->addAction(proxyServers);
     m_toolBar->addAction(rules);
@@ -1172,16 +1172,16 @@ void MainWindow::logBlacklistState(const IpBlacklist &blacklist)
 {
     QString error;
     if (!m_engine->applyBlacklist(blacklist, &error)) {
-        logError(tr("IP blacklist: %1").arg(error));
+        logError(tr("IP filter: %1").arg(error));
         return;
     }
     if (blacklist.enabled) {
-        logNormal(tr("IP blacklist: on, %1 address range(s) blocked").arg(m_engine->blacklistRangeCount()));
+        logNormal(tr("IP filter: on, %1 rule(s) in force").arg(m_engine->blacklistRuleCount()));
         if (!m_engine->blacklistLogged())
-            logNormal(tr("IP blacklist: blocked traffic is not logged, as Windows' network event collection is off "
+            logNormal(tr("IP filter: blocked traffic is not logged, as Windows' network event collection is off "
                          "(\"netsh wfp set options netevents=on\" turns it on)"));
     } else
-        logNormal(tr("IP blacklist: off"));
+        logNormal(tr("IP filter: off"));
 }
 
 void MainWindow::showAbout()

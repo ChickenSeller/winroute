@@ -49,7 +49,7 @@ public:
     // whether capture is running. Takes effect at once. Returns false with
     // *error set when the platform refuses it.
     bool applyBlacklist(const IpBlacklist &blacklist, QString *error);
-    int blacklistRangeCount() const { return m_blacklistRanges; }
+    int blacklistRuleCount() const { return m_blacklistRules; }
     // Whether its blocks are logged (Windows' net event collection is on).
     bool blacklistLogged() const { return m_blocker.logsBlockedTraffic(); }
 
@@ -79,6 +79,6 @@ private:
     QString m_backendKey;
     RuleEnginePtr m_rules;
     IpBlocker m_blocker;
-    int m_blacklistRanges = 0;
+    int m_blacklistRules = 0;
     bool m_running = false;
 };
