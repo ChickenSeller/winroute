@@ -1170,6 +1170,22 @@ Inbound: traffic started from outside (connections to this computer, datagrams i
       <translation>无法添加过滤子层（错误 %1）</translation>
     </message>
     <message>
+      <source>(system)</source>
+      <translation>（系统）</translation>
+    </message>
+    <message>
+      <source>%1 - %2 matching IP blacklist rule %3 : blocked outbound %4</source>
+      <translation>%1 - %2 匹配 IP 黑名单规则 %3：已阻断出站 %4</translation>
+    </message>
+    <message>
+      <source>%1 - %2 matching IP blacklist rule %3 : blocked inbound %4</source>
+      <translation>%1 - %2 匹配 IP 黑名单规则 %3：已阻断入站 %4</translation>
+    </message>
+    <message>
+      <source> (%1 more since the last report)</source>
+      <translation>（距上次记录又有 %1 次）</translation>
+    </message>
+    <message>
       <source>cannot start a filtering transaction (error %1)</source>
       <translation>无法开始过滤事务（错误 %1）</translation>
     </message>
@@ -1736,6 +1752,10 @@ This cannot be undone. Continue?</source>
     <message>
       <source>IP blacklist: on, %1 address range(s) blocked</source>
       <translation>IP 黑名单：已开启，阻断 %1 个地址段</translation>
+    </message>
+    <message>
+      <source>IP blacklist: blocked traffic is not logged, as Windows' network event collection is off ("netsh wfp set options netevents=on" turns it on)</source>
+      <translation>IP 黑名单：Windows 的网络事件收集已关闭，无法记录拦截情况（可用 "netsh wfp set options netevents=on" 开启）</translation>
     </message>
     <message>
       <source>IP blacklist: off</source>

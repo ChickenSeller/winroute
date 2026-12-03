@@ -50,6 +50,8 @@ public:
     // *error set when the platform refuses it.
     bool applyBlacklist(const IpBlacklist &blacklist, QString *error);
     int blacklistRangeCount() const { return m_blacklistRanges; }
+    // Whether its blocks are logged (Windows' net event collection is on).
+    bool blacklistLogged() const { return m_blocker.logsBlockedTraffic(); }
 
     Relay *relay() const { return m_relay; }
 

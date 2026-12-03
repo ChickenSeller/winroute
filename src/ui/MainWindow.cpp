@@ -1175,9 +1175,12 @@ void MainWindow::logBlacklistState(const IpBlacklist &blacklist)
         logError(tr("IP blacklist: %1").arg(error));
         return;
     }
-    if (blacklist.enabled)
+    if (blacklist.enabled) {
         logNormal(tr("IP blacklist: on, %1 address range(s) blocked").arg(m_engine->blacklistRangeCount()));
-    else
+        if (!m_engine->blacklistLogged())
+            logNormal(tr("IP blacklist: blocked traffic is not logged, as Windows' network event collection is off "
+                         "(\"netsh wfp set options netevents=on\" turns it on)"));
+    } else
         logNormal(tr("IP blacklist: off"));
 }
 

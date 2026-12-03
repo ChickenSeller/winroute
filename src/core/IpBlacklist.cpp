@@ -242,6 +242,7 @@ QList<IpBlockRange> IpBlacklist::activeRanges() const
             IpBlockRange range;
             if (ipblock::parse(item, &range.first, &range.last)) {
                 range.direction = r.direction;
+                range.rule = r.name;
                 out.append(range);
             }
         }

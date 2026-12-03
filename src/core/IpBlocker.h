@@ -2,9 +2,12 @@
 
 #include "IpBlacklist.h"
 
+#include <QHash>
 #include <QHostAddress>
 #include <QList>
+#include <QMutex>
 #include <QString>
+#include <QUuid>
 
 #include <cstdint>
 #include <vector>
@@ -40,13 +43,42 @@ public:
     // The number of filters in force.
     int filterCount() const { return int(m_filterIds.size()); }
 
+    // Whether blocked traffic is logged. Windows reports each drop by one of our
+    // filters as a net event, which we subscribe to; that needs Windows' net
+    // event collection, on by default ("netsh wfp set options netevents=on").
+    // WinRoute never changes that system-wide setting itself.
+    bool logsBlockedTraffic() const { return m_logging; }
+
     // Whether WinRoute itself must not connect to this address: it lies in a
     // range of the blacklist in force that blocks outbound traffic.
     static bool blocksOutbound(const QHostAddress &addr);
+
+    // Internal: a net event from Windows (FWPM_NET_EVENT1), on its own thread.
+    void handleNetEvent(const void *event);
 
 private:
     bool openEngine(QString *error);
 
     void *m_engine = nullptr;   // the WFP engine handle (dynamic session)
+    void *m_events = nullptr;   // the net event subscription
+    // Our sublayer, new for every session: a fixed key would clash with the
+    // sublayer of another session still open (a WinRoute being restarted, or
+    // a second copy), whose filters we could neither add to nor remove.
+    QUuid m_subLayer;
+    bool m_logging = false;
     std::vector<std::uint64_t> m_filterIds;
+
+    // What each filter of ours stands for, to log its drops; and the drops
+    // already logged, so a retrying program does not flood the log.
+    struct FilterInfo {
+        QString rule;
+        bool outbound = true;
+    };
+    struct Throttle {
+        qint64 lastLogged = 0;   // ms since epoch
+        int suppressed = 0;
+    };
+    QMutex m_infoMutex;
+    QHash<std::uint64_t, FilterInfo> m_info;
+    QHash<QString, Throttle> m_throttle;
 };

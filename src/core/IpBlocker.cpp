@@ -3,14 +3,27 @@
 #include <fwpmu.h>
 
 #include "IpBlocker.h"
+#include "Logger.h"
+#include "Utils.h"
 
 #include <QCoreApplication>
+#include <QDateTime>
 #include <QMutex>
 
 #include <cstring>
 
+// Values from the Windows SDK's fwpmtypes.h, which MinGW's lacks.
 #ifndef FWPM_SESSION_FLAG_DYNAMIC
 #define FWPM_SESSION_FLAG_DYNAMIC 0x00000001
+#endif
+#ifndef FWPM_NET_EVENT_FLAG_IP_PROTOCOL_SET
+#define FWPM_NET_EVENT_FLAG_IP_PROTOCOL_SET 0x00000001
+#define FWPM_NET_EVENT_FLAG_LOCAL_ADDR_SET 0x00000002
+#define FWPM_NET_EVENT_FLAG_REMOTE_ADDR_SET 0x00000004
+#define FWPM_NET_EVENT_FLAG_LOCAL_PORT_SET 0x00000008
+#define FWPM_NET_EVENT_FLAG_REMOTE_PORT_SET 0x00000010
+#define FWPM_NET_EVENT_FLAG_APP_ID_SET 0x00000020
+#define FWPM_NET_EVENT_FLAG_IP_VERSION_SET 0x00000100
 #endif
 
 namespace {
@@ -23,10 +36,6 @@ const GUID kLayerAcceptV4 = {0xe1cd9fe7, 0xf4b5, 0x4273, {0x96, 0xc0, 0x59, 0x2e
 const GUID kLayerAcceptV6 = {0xa3b42c97, 0x9f04, 0x4672, {0xb8, 0x7e, 0xce, 0xe9, 0xc4, 0x83, 0x25, 0x7f}};
 const GUID kConditionRemoteAddress = {0xb235ae9a, 0x1d64, 0x49b8, {0xa4, 0x4c, 0x5f, 0xf3, 0xd9, 0x09, 0x50, 0x45}};
 
-// WinRoute's own sublayer, at the highest weight, so its blocks are decided
-// before any other sublayer's permits.
-const GUID kSubLayer = {0x7d1c3b52, 0x9a4e, 0x4f6b, {0x8c, 0x21, 0x5e, 0x0a, 0x4b, 0x9d, 0x3f, 0x17}};
-
 wchar_t kName[] = L"WinRoute IP blacklist";
 
 QMutex g_mutex;
@@ -37,11 +46,23 @@ QString hex(DWORD rc)
     return QStringLiteral("0x%1").arg(quint32(rc), 8, 16, QLatin1Char('0'));
 }
 
+void CALLBACK onNetEvent(void *context, const FWPM_NET_EVENT1 *event)
+{
+    static_cast<IpBlocker *>(context)->handleNetEvent(event);
+}
+
+// The same program, remote address, protocol and direction are logged once per
+// this many milliseconds; the drops in between are counted into the next line.
+constexpr qint64 kLogIntervalMs = 10000;
+
 } // namespace
 
 IpBlocker::~IpBlocker()
 {
-    // Closing a dynamic session deletes every filter added through it.
+    // Unsubscribing waits for a running callback. Closing a dynamic session
+    // then deletes every filter added through it.
+    if (m_events)
+        FwpmNetEventUnsubscribe0(static_cast<HANDLE>(m_engine), static_cast<HANDLE>(m_events));
     if (m_engine)
         FwpmEngineClose0(static_cast<HANDLE>(m_engine));
     QMutexLocker lock(&g_mutex);
@@ -62,8 +83,11 @@ bool IpBlocker::openEngine(QString *error)
             *error = QCoreApplication::translate("IpBlocker", "cannot open the Windows Filtering Platform (error %1)").arg(hex(rc));
         return false;
     }
+    // WinRoute's own sublayer, at the highest weight, so its blocks are decided
+    // before any other sublayer's permits.
+    m_subLayer = QUuid::createUuid();
     FWPM_SUBLAYER0 sub{};
-    sub.subLayerKey = kSubLayer;
+    sub.subLayerKey = static_cast<GUID>(m_subLayer);
     sub.displayData.name = kName;
     sub.weight = 0xFFFF;
     rc = FwpmSubLayerAdd0(engine, &sub, nullptr);
@@ -74,7 +98,96 @@ bool IpBlocker::openEngine(QString *error)
         return false;
     }
     m_engine = engine;
+
+    // Drops by our filters come back as net events, for the log. They exist
+    // only while Windows collects net events (the default); that system-wide
+    // setting is left as it is.
+    bool collecting = false;
+    FWP_VALUE0 *value = nullptr;
+    if (FwpmEngineGetOption0(engine, FWPM_ENGINE_COLLECT_NET_EVENTS, &value) == ERROR_SUCCESS && value) {
+        collecting = value->type == FWP_UINT32 && value->uint32 != 0;
+        FwpmFreeMemory0(reinterpret_cast<void **>(&value));
+    }
+    FWPM_NET_EVENT_SUBSCRIPTION0 subscription{};
+    HANDLE events = nullptr;
+    if (collecting && FwpmNetEventSubscribe0(engine, &subscription, onNetEvent, this, &events) == ERROR_SUCCESS) {
+        m_events = events;
+        m_logging = true;
+    }
     return true;
+}
+
+void IpBlocker::handleNetEvent(const void *event0)
+{
+    const auto *event = static_cast<const FWPM_NET_EVENT1 *>(event0);
+    if (!event || event->type != FWPM_NET_EVENT_TYPE_CLASSIFY_DROP || !event->classifyDrop)
+        return;
+    const FWPM_NET_EVENT_HEADER1 &h = event->header;
+
+    QMutexLocker lock(&m_infoMutex);
+    const auto it = m_info.constFind(event->classifyDrop->filterId);
+    if (it == m_info.cend())
+        return;   // a drop by someone else's filter
+    const FilterInfo info = it.value();
+
+    // The program: Windows gives its device path, "\device\harddiskvolume3\...".
+    QString app;
+    if ((h.flags & FWPM_NET_EVENT_FLAG_APP_ID_SET) && h.appId.data && h.appId.size >= 2) {
+        app = QString::fromWCharArray(reinterpret_cast<const wchar_t *>(h.appId.data), int(h.appId.size / 2));
+        while (app.endsWith(QChar(0)))
+            app.chop(1);
+        app = app.section(u'\\', -1);
+    }
+    if (app.isEmpty())
+        app = QCoreApplication::translate("IpBlocker", "(system)");
+
+    QHostAddress remote;
+    if (h.flags & FWPM_NET_EVENT_FLAG_REMOTE_ADDR_SET) {
+        if (h.ipVersion == FWP_IP_VERSION_V6) {
+            Q_IPV6ADDR v;
+            std::memcpy(v.c, h.remoteAddrV6.byteArray16, 16);
+            remote = QHostAddress(v);
+        } else {
+            remote = QHostAddress(quint32(h.remoteAddrV4));
+        }
+    }
+    const int proto = (h.flags & FWPM_NET_EVENT_FLAG_IP_PROTOCOL_SET) ? h.ipProtocol : -1;
+    const QString protocol = proto == 6    ? QStringLiteral("TCP")
+                             : proto == 17 ? QStringLiteral("UDP")
+                             : proto == 1  ? QStringLiteral("ICMP")
+                             : proto == 58 ? QStringLiteral("ICMPv6")
+                             : proto >= 0  ? QStringLiteral("IP %1").arg(proto)
+                                           : QStringLiteral("IP");
+    const bool hasPort = (h.flags & FWPM_NET_EVENT_FLAG_REMOTE_PORT_SET) && (proto == 6 || proto == 17);
+    const QString endpoint = remote.isNull() ? QStringLiteral("?")
+                             : hasPort       ? util::formatEndpoint(remote, h.remotePort)
+                                             : remote.toString();
+
+    // One line per program, remote address, protocol and direction at most
+    // every kLogIntervalMs; the port is left out, as a scan or a retrying
+    // client varies it.
+    const QString key = info.rule + u'|' + QString::number(info.outbound) + u'|' + app + u'|' + protocol + u'|'
+                        + remote.toString();
+    const qint64 now = QDateTime::currentMSecsSinceEpoch();
+    if (m_throttle.size() > 4096)
+        m_throttle.clear();
+    Throttle &t = m_throttle[key];
+    if (t.lastLogged && now - t.lastLogged < kLogIntervalMs) {
+        ++t.suppressed;
+        return;
+    }
+    const int suppressed = t.suppressed;
+    t.lastLogged = now;
+    t.suppressed = 0;
+    lock.unlock();
+
+    QString line = info.outbound
+                       ? QCoreApplication::translate("IpBlocker", "%1 - %2 matching IP blacklist rule %3 : blocked outbound %4")
+                       : QCoreApplication::translate("IpBlocker", "%1 - %2 matching IP blacklist rule %3 : blocked inbound %4");
+    line = line.arg(app, endpoint, info.rule, protocol);
+    if (suppressed > 0)
+        line += QCoreApplication::translate("IpBlocker", " (%1 more since the last report)").arg(suppressed);
+    logNormal(line);
 }
 
 bool IpBlocker::apply(const QList<IpBlockRange> &ranges, QString *error)
@@ -109,6 +222,7 @@ bool IpBlocker::apply(const QList<IpBlockRange> &ranges, QString *error)
     }
 
     std::vector<std::uint64_t> added;
+    QHash<std::uint64_t, FilterInfo> addedInfo;
     for (const IpBlockRange &r : ranges) {
         const bool v6 = r.first.protocol() == QAbstractSocket::IPv6Protocol;
         // Connect: traffic this computer starts. Receive/accept: traffic started
@@ -159,7 +273,7 @@ bool IpBlocker::apply(const QList<IpBlockRange> &ranges, QString *error)
             FWPM_FILTER0 filter{};
             filter.displayData.name = kName;
             filter.layerKey = *layers[i];
-            filter.subLayerKey = kSubLayer;
+            filter.subLayerKey = static_cast<GUID>(m_subLayer);
             filter.weight.type = FWP_EMPTY;   // ordered by the platform within our sublayer
             filter.numFilterConditions = 1;
             filter.filterCondition = &cond;
@@ -172,6 +286,10 @@ bool IpBlocker::apply(const QList<IpBlockRange> &ranges, QString *error)
                 return fail(QCoreApplication::translate("IpBlocker", "cannot add the filter for %1 (error %2)").arg(what, hex(rc)));
             }
             added.push_back(id);
+            FilterInfo fi;
+            fi.rule = r.rule;
+            fi.outbound = layers[i] == &kLayerConnectV4 || layers[i] == &kLayerConnectV6;
+            addedInfo.insert(id, fi);
         }
     }
 
@@ -179,6 +297,11 @@ bool IpBlocker::apply(const QList<IpBlockRange> &ranges, QString *error)
     if (rc != ERROR_SUCCESS)
         return fail(QCoreApplication::translate("IpBlocker", "cannot commit the filters (error %1)").arg(hex(rc)));
     m_filterIds = std::move(added);
+    {
+        QMutexLocker lock(&m_infoMutex);
+        m_info = std::move(addedInfo);
+        m_throttle.clear();
+    }
     return true;
 }
 

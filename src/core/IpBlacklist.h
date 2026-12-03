@@ -32,6 +32,7 @@ struct IpBlockRange {
     QHostAddress first;
     QHostAddress last;
     BlockDirection direction = BlockDirection::Both;
+    QString rule;   // the name of the rule it comes from, for the log
 };
 
 struct IpBlacklist {

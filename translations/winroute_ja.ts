@@ -1170,6 +1170,22 @@ Inbound: traffic started from outside (connections to this computer, datagrams i
       <translation>フィルタリングのサブレイヤーを追加できません（エラー %1）</translation>
     </message>
     <message>
+      <source>(system)</source>
+      <translation>（システム）</translation>
+    </message>
+    <message>
+      <source>%1 - %2 matching IP blacklist rule %3 : blocked outbound %4</source>
+      <translation>%1 - %2 が IP ブラックリストのルール %3 に一致：送信 %4 を遮断</translation>
+    </message>
+    <message>
+      <source>%1 - %2 matching IP blacklist rule %3 : blocked inbound %4</source>
+      <translation>%1 - %2 が IP ブラックリストのルール %3 に一致：受信 %4 を遮断</translation>
+    </message>
+    <message>
+      <source> (%1 more since the last report)</source>
+      <translation>（前回の記録以降さらに %1 回）</translation>
+    </message>
+    <message>
       <source>cannot start a filtering transaction (error %1)</source>
       <translation>フィルタリングのトランザクションを開始できません（エラー %1）</translation>
     </message>
@@ -1736,6 +1752,10 @@ This cannot be undone. Continue?</source>
     <message>
       <source>IP blacklist: on, %1 address range(s) blocked</source>
       <translation>IP ブラックリスト：オン、%1 個のアドレス範囲を遮断</translation>
+    </message>
+    <message>
+      <source>IP blacklist: blocked traffic is not logged, as Windows' network event collection is off ("netsh wfp set options netevents=on" turns it on)</source>
+      <translation>IP ブラックリスト：Windows のネットワークイベント収集がオフのため、遮断を記録できません（"netsh wfp set options netevents=on" でオンにできます）</translation>
     </message>
     <message>
       <source>IP blacklist: off</source>
