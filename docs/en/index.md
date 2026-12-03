@@ -21,7 +21,7 @@ WinRoute works the same way as Proxifier and is compatible with its `.ppx` profi
 | Packet capture | View HTTP, DNS and UDP data per connection; export to PCAPNG or HAR | [Packet Capture](./capture) |
 | HTTPS decryption | Decrypt HTTPS from this computer and from proxy gateway devices with your own root certificate | [HTTPS Decryption](./https) |
 | Proxy gateway | Run this computer as an HTTP/SOCKS5 proxy server for other devices on the network | [Proxy Gateway](./gateway) |
-| IP blacklist | Block inbound and outbound traffic to and from chosen addresses and ranges, in the driver | [IP Blacklist](./blacklist) |
+| IP blacklist | Refuse inbound and outbound traffic with chosen addresses and ranges, whichever capture driver is in use | [IP Blacklist](./blacklist) |
 
 ## System requirements
 
