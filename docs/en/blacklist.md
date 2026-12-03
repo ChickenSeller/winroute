@@ -65,7 +65,7 @@ chrome.exe - 203.0.113.7:443 matching IP blacklist rule Scanners : blocked outbo
 (system) - 198.51.100.9:52011 matching IP blacklist rule Scanners : blocked inbound TCP
 ```
 
-Blocks between the same program and remote address, with the same protocol and direction, are logged once per 10 seconds; the others in between are counted at the end of the next line, so a program that keeps retrying does not flood the log. Connections refused by WinRoute's relay or proxy gateway are logged as `is blocked by the IP blacklist`.
+Blocks between the same program and remote address, with the same protocol and direction, are logged once per 10 seconds, so a program that keeps retrying does not flood the log; the blocks not logged in between are counted at the end of the next line, as in `(10 more identical blocks since the previous line, not logged separately)`. With **Log Level** or **Log to File** set to **Verbose** or **Debug**, every block is logged on its own line. Connections refused by WinRoute's relay or proxy gateway are logged as `is blocked by the IP blacklist`.
 
 These records come from Windows' network events. If the system has network event collection turned off (it is on by default), the log says so once and blocks are not logged, though the blacklist still works; WinRoute does not change that system setting itself, and `netsh wfp set options netevents=on` turns it on.
 
