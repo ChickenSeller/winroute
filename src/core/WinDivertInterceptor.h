@@ -15,7 +15,6 @@
 #include <condition_variable>
 #include <mutex>
 #include <thread>
-#include <vector>
 
 #include <windows.h>
 
@@ -39,7 +38,6 @@ public:
     bool isRunning() const override { return m_running; }
     void setRules(RuleEnginePtr rules) override;
     void setLocalDnsAvailable(bool available) override { m_localDnsAvailable = available; }
-    void setBlacklist(const QList<IpBlockRange> &ranges) override;
 
     // The DLL and driver ship next to the executable; the backend is usable only
     // when they are present and loadable.
@@ -118,12 +116,6 @@ private:
     HANDLE m_networkHandle = INVALID_HANDLE_VALUE;
     HANDLE m_dnsHandle = INVALID_HANDLE_VALUE;
     HANDLE m_udpHandle = INVALID_HANDLE_VALUE;
-    // The IP blacklist: drop-only handles (WINDIVERT_FLAG_DROP) at the highest
-    // priority, so the kernel discards matching packets before any other handle
-    // sees them. Several when the filter would be too long for one.
-    void openDropHandles();
-    std::vector<HANDLE> m_dropHandles;
-    QList<IpBlockRange> m_blacklist;   // guarded by m_rulesMutex
     std::thread m_networkThread;
     std::thread m_dnsThread;
     std::thread m_udpThread;

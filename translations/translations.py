@@ -1162,29 +1162,30 @@ T = {
     "[Gateway] %1": ("[代理网关] %1", "[ゲートウェイ] %1"),
     # ---- IP blacklist ----
     "IP Blacklist": ("IP 黑名单", "IP ブラックリスト"),
-    "Block all traffic to and from chosen IP addresses and ranges, inbound and outbound, in the network driver.":
-        ("在网络驱动中阻断与指定 IP 地址和网段之间的全部入站、出站流量。",
-         "指定した IP アドレスや範囲との間のすべての受信・送信トラフィックを、ネットワークドライバーで遮断します。"),
+    "Refuse all traffic with chosen IP addresses and ranges, inbound and outbound, whichever capture driver is in use.":
+        ("拒绝与指定 IP 地址和网段之间的全部入站、出站流量，不论使用哪种拦截驱动。",
+         "指定した IP アドレスや範囲との受信・送信のすべての通信を、どのキャプチャドライバーを使っていても拒否します。"),
     "Block traffic to and from chosen addresses": ("阻断与指定地址之间的流量", "指定したアドレスとの通信を遮断します"),
     "Enable the IP &blacklist": ("启用 IP 黑名单(&B)", "IP ブラックリストを有効にする(&B)"),
-    "Traffic to and from the addresses below is dropped by the network driver, before any rule or proxy applies, WinRoute's own connections and the proxy gateway included. An entry is a single address, a CIDR block (10.0.0.0/8) or a range (1.2.3.4-1.2.3.200), IPv4 or IPv6. It matches the remote end of the traffic: the destination when outbound, the source when inbound.":
-        ("发往或来自下列地址的流量会在网络驱动中直接丢弃，先于任何规则或代理生效，WinRoute 自身的连接和代理网关也不例外。条目可以是单个地址、CIDR 网段（10.0.0.0/8）或地址范围（1.2.3.4-1.2.3.200），支持 IPv4 和 IPv6。匹配的是流量的远端：出站时看目标地址，入站时看来源地址。",
-         "以下のアドレスとの間のトラフィックは、どのルールやプロキシよりも先にネットワークドライバーで破棄されます。WinRoute 自身の接続やプロキシゲートウェイも例外ではありません。項目には単一のアドレス、CIDR ブロック（10.0.0.0/8）、アドレス範囲（1.2.3.4-1.2.3.200）を指定でき、IPv4 と IPv6 に対応します。照合するのは通信の相手側で、送信時は宛先、受信時は送信元です。"),
+    "Traffic with the addresses below is refused by Windows' own filtering platform, whichever capture driver is in use and before any rule or proxy applies, WinRoute's own connections and the proxy gateway included. A rule lists any number of addresses, CIDR blocks (10.0.0.0/8) and ranges (1.2.3.4-1.2.3.200), IPv4 or IPv6, and matches the remote end of the traffic.":
+        ("与下列地址之间的流量由 Windows 自带的过滤平台拒绝，不论使用哪种拦截驱动，且先于任何规则或代理生效，WinRoute 自身的连接和代理网关也不例外。每条规则可列出任意多个地址、CIDR 网段（10.0.0.0/8）和地址范围（1.2.3.4-1.2.3.200），支持 IPv4 和 IPv6，匹配的是流量的远端。",
+         "以下のアドレスとの通信は、どのキャプチャドライバーを使っていても、どのルールやプロキシよりも先に Windows 自身のフィルタリングプラットフォームが拒否します。WinRoute 自身の接続やプロキシゲートウェイも例外ではありません。ルールには任意の数のアドレス、CIDR ブロック（10.0.0.0/8）、アドレス範囲（1.2.3.4-1.2.3.200）を IPv4・IPv6 で指定でき、通信の相手側に一致します。"),
+    "Addresses": ("地址", "アドレス"),
     "Direction": ("方向", "方向"),
-    "Comment": ("备注", "メモ"),
-    "Comment:": ("备注：", "メモ："),
     "&Add...": ("添加(&A)...", "追加(&A)..."),
     "&Edit...": ("编辑(&E)...", "編集(&E)..."),
+    "C&lone": ("复制(&L)", "複製(&L)"),
     "&Remove": ("删除(&R)", "削除(&R)"),
-    "%1 to %2": ("%1 至 %2", "%1 ～ %2"),
-    "Not a valid address, CIDR block or range; this entry is ignored.":
-        ("不是有效的地址、CIDR 网段或地址范围，此条目将被忽略。", "有効なアドレス、CIDR ブロック、範囲ではないため、この項目は無視されます。"),
-    "Add to the IP Blacklist": ("添加到 IP 黑名单", "IP ブラックリストに追加"),
-    "Edit IP Blacklist Entry": ("编辑 IP 黑名单条目", "IP ブラックリストの項目を編集"),
+    "%1 item(s)": ("%1 项", "%1 件"),
+    "Ignored, not valid: %1": ("以下无效，已忽略：%1", "無効のため無視：%1"),
+    "IP Blacklist Rule": ("IP 黑名单规则", "IP ブラックリストのルール"),
     "Addresses:": ("地址：", "アドレス："),
-    "One per line: an address, a CIDR block or a range. Text after # on a line becomes that entry's note.":
-        ("每行一个：单个地址、CIDR 网段或地址范围。一行中 # 之后的文字会作为该条目的备注。",
-         "1 行に 1 つ：単一のアドレス、CIDR ブロック、またはアドレス範囲。行の # 以降の文字はその項目のメモになります。"),
+    "Any number of addresses, CIDR blocks and ranges, separated by semicolons, commas, spaces or new lines. Text after # on a line is a comment.":
+        ("任意多个地址、CIDR 网段和地址范围，以分号、逗号、空格或换行分隔。一行中 # 之后的文字为注释。",
+         "任意の数のアドレス、CIDR ブロック、アドレス範囲を、セミコロン、カンマ、空白、改行で区切って入力します。行の # 以降はコメントです。"),
+    "Outbound: traffic this computer starts (connections it opens, datagrams it sends).\nInbound: traffic started from outside (connections to this computer, datagrams it receives first).":
+        ("出站：本机发起的流量（本机建立的连接、发出的数据报）。\n入站：外部发起的流量（连到本机的连接、先收到的数据报）。",
+         "送信：このコンピューターが開始する通信（開く接続、送るデータグラム）。\n受信：外部から開始される通信（このコンピューターへの接続、先に受け取るデータグラム）。"),
     "Block:": ("阻断：", "遮断："),
     "Inbound and outbound": ("入站和出站", "受信と送信"),
     "Outbound only": ("仅出站", "送信のみ"),
@@ -1193,11 +1194,16 @@ T = {
         ("以下不是有效的地址、CIDR 网段或地址范围：\n\n%1", "次は有効なアドレス、CIDR ブロック、範囲ではありません：\n\n%1"),
     "Please enter an address, a CIDR block or a range.": ("请输入地址、CIDR 网段或地址范围。", "アドレス、CIDR ブロック、または範囲を入力してください。"),
     "IP blacklist: off": ("IP 黑名单：已关闭", "IP ブラックリスト：オフ"),
-    "IP blacklist: on, %1 entries blocked in the driver": ("IP 黑名单：已开启，%1 个条目在驱动中阻断", "IP ブラックリスト：オン、%1 件をドライバーで遮断"),
-    "IP blacklist: takes effect when interception starts": ("IP 黑名单：将在拦截启动后生效", "IP ブラックリスト：通信の捕捉が始まると有効になります"),
-    "IP blacklist: cannot add driver rule for %1/%2: %3": ("IP 黑名单：无法为 %1/%2 添加驱动规则：%3", "IP ブラックリスト：%1/%2 のドライバールールを追加できません：%3"),
-    "IP blacklist: WinDivert rejected the filter (error %1): %2": ("IP 黑名单：WinDivert 拒绝了过滤器（错误 %1）：%2", "IP ブラックリスト：WinDivert がフィルターを拒否しました（エラー %1）：%2"),
-    "Cannot update the driver rules: %1": ("无法更新驱动规则：%1", "ドライバーのルールを更新できません：%1"),
+    "IP blacklist: on, %1 address range(s) blocked": ("IP 黑名单：已开启，阻断 %1 个地址段", "IP ブラックリスト：オン、%1 個のアドレス範囲を遮断"),
+    "IP blacklist: %1": ("IP 黑名单：%1", "IP ブラックリスト：%1"),
+    "%1 is blocked by the IP blacklist": ("%1 已被 IP 黑名单阻断", "%1 は IP ブラックリストで遮断されています"),
+    "%1 - %2 blocked by the IP blacklist (UDP)": ("%1 - %2 已被 IP 黑名单阻断（UDP）", "%1 - %2 は IP ブラックリストで遮断されました（UDP）"),
+    "cannot open the Windows Filtering Platform (error %1)": ("无法打开 Windows 过滤平台（错误 %1）", "Windows フィルタリングプラットフォームを開けません（エラー %1）"),
+    "cannot add the filtering sublayer (error %1)": ("无法添加过滤子层（错误 %1）", "フィルタリングのサブレイヤーを追加できません（エラー %1）"),
+    "cannot start a filtering transaction (error %1)": ("无法开始过滤事务（错误 %1）", "フィルタリングのトランザクションを開始できません（エラー %1）"),
+    "cannot remove a filter (error %1)": ("无法删除过滤器（错误 %1）", "フィルターを削除できません（エラー %1）"),
+    "cannot add the filter for %1 (error %2)": ("无法为 %1 添加过滤器（错误 %2）", "%1 のフィルターを追加できません（エラー %2）"),
+    "cannot commit the filters (error %1)": ("无法提交过滤器（错误 %1）", "フィルターを確定できません（エラー %1）"),
 }
 
 

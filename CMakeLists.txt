@@ -65,6 +65,7 @@ set(CORE_SOURCES
     src/core/NetworkWatcher.h     src/core/NetworkWatcher.cpp
     src/core/ProxyGateway.h       src/core/ProxyGateway.cpp
     src/core/IpBlacklist.h        src/core/IpBlacklist.cpp
+    src/core/IpBlocker.h          src/core/IpBlocker.cpp
     src/core/Relay.h              src/core/Relay.cpp
     src/core/Capture.h            src/core/Capture.cpp
     src/core/CertAuthority.h      src/core/CertAuthority.cpp
@@ -141,7 +142,7 @@ set(TS_FILES
 add_library(winroute_core STATIC ${CORE_SOURCES})
 target_include_directories(winroute_core PUBLIC src ${NETFILTER_SDK_DIR}/wfp/include ${NETFILTER_SDK_DIR}/include ${WINDIVERT_DIR}/include)
 target_compile_definitions(winroute_core PUBLIC UNICODE _UNICODE WIN32_LEAN_AND_MEAN NOMINMAX _WIN32_WINNT=0x0A00)
-target_link_libraries(winroute_core PUBLIC Qt6::Core Qt6::Network OpenSSL::Crypto ws2_32 iphlpapi psapi advapi32 shell32 crypt32 version)
+target_link_libraries(winroute_core PUBLIC Qt6::Core Qt6::Network OpenSSL::Crypto ws2_32 iphlpapi psapi advapi32 shell32 crypt32 version fwpuclnt)
 target_link_libraries(winroute_core PRIVATE yaml-cpp::yaml-cpp)
 
 option(WINROUTE_BUILD_GUI "Build the WinRoute application" ON)

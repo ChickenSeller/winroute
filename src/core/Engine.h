@@ -6,6 +6,7 @@
 #include "FlowTable.h"
 #include "Interceptor.h"
 #include "IpBlacklist.h"
+#include "IpBlocker.h"
 #include "Profile.h"
 #include "ProxyGateway.h"
 #include "Relay.h"
@@ -43,11 +44,12 @@ public:
     bool applyGatewayConfig(const ProxyGateway::Config &config, QString *error);
     ProxyGateway *gateway() const { return m_gateway; }
 
-    // The IP blacklist (a global setting, like the gateway): its active ranges
-    // are handed to the capture backend, which drops their traffic in the
-    // driver, inbound and outbound. Takes effect at once while running.
-    void applyBlacklist(const IpBlacklist &blacklist);
-    int blacklistRangeCount() const { return int(m_blacklist.size()); }
+    // The IP blacklist (a global setting, like the gateway), enforced by the
+    // Windows Filtering Platform independently of the capture backend and of
+    // whether capture is running. Takes effect at once. Returns false with
+    // *error set when the platform refuses it.
+    bool applyBlacklist(const IpBlacklist &blacklist, QString *error);
+    int blacklistRangeCount() const { return m_blacklistRanges; }
 
     Relay *relay() const { return m_relay; }
 
@@ -74,6 +76,7 @@ private:
     std::unique_ptr<Interceptor> m_interceptor;
     QString m_backendKey;
     RuleEnginePtr m_rules;
-    QList<IpBlockRange> m_blacklist;   // what the interceptor enforces
+    IpBlocker m_blocker;
+    int m_blacklistRanges = 0;
     bool m_running = false;
 };

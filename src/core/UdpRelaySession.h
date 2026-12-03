@@ -120,6 +120,7 @@ private:
     qint64 m_sent = 0, m_received = 0;
     qint64 m_lastSent = 0, m_lastReceived = 0;
     bool m_finished = false;
+    bool m_blacklistLogged = false;    // a dropped datagram was logged once
     bool m_warnedBypass = false;
 
     DeliverSink m_deliverSink;

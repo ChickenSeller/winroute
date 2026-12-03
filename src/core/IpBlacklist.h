@@ -4,24 +4,30 @@
 #include <QList>
 #include <QPair>
 #include <QString>
+#include <QStringList>
 
-// The IP blacklist: address ranges whose traffic the driver drops, inbound,
-// outbound or both, before any proxification rule or proxy is consulted. It
-// matches the remote end of a connection or datagram (the destination of
-// outgoing traffic, the source of incoming traffic), so a local address inside a
-// listed range does not cut this computer off. Like the proxy gateway it is a
-// global setting kept in WinRoute.ini, not part of a profile.
+// The IP blacklist: rules naming addresses, CIDR blocks and ranges whose
+// traffic is refused, inbound, outbound or both. It is enforced by Windows'
+// own filtering platform (see IpBlocker), independently of the capture
+// backend, and matches the remote end of the traffic, so a local address
+// inside a listed range does not cut this computer off. Like the proxy gateway
+// it is a global setting kept in WinRoute.ini, not part of a profile.
 
-enum class BlockDirection { Both, Outbound, Inbound };
-
-struct IpBlockEntry {
-    bool enabled = true;
-    QString address;   // "1.2.3.4", "10.0.0.0/8" or "1.2.3.4-1.2.3.200"; IPv6 alike
-    BlockDirection direction = BlockDirection::Both;
-    QString note;
+enum class BlockDirection {
+    Both,       // either side may start the traffic
+    Outbound,   // traffic this computer starts (connections, datagrams sent)
+    Inbound,    // traffic started from outside (connections, datagrams received)
 };
 
-// One entry as an inclusive range of addresses of one family.
+// One rule: a name and any number of items, not necessarily contiguous.
+struct IpBlockRule {
+    bool enabled = true;
+    QString name;
+    QString addresses;   // "1.2.3.4; 10.0.0.0/8; 5.6.7.1-5.6.7.9"
+    BlockDirection direction = BlockDirection::Both;
+};
+
+// One item of a rule as an inclusive range of addresses of one family.
 struct IpBlockRange {
     QHostAddress first;
     QHostAddress last;
@@ -30,25 +36,31 @@ struct IpBlockRange {
 
 struct IpBlacklist {
     bool enabled = false;   // the master switch
-    QList<IpBlockEntry> entries;
+    QList<IpBlockRule> rules;
 
     static IpBlacklist load();
     void save() const;
 
-    // What the driver enforces: the enabled, valid entries while the master
+    // What is enforced: the valid items of the enabled rules while the master
     // switch is on, nothing otherwise.
     QList<IpBlockRange> activeRanges() const;
 };
 
 namespace ipblock {
 
-// Parses one address entry: a single address, a CIDR block ("a/n") or a range
-// ("a-b", both ends of one family, a <= b). False when it is none of these.
-bool parse(const QString &text, QHostAddress *first, QHostAddress *last);
+// Parses one item: a single address, a CIDR block ("a/n") or a range ("a-b",
+// both ends of one family, a <= b). False when it is none of these.
+bool parse(const QString &item, QHostAddress *first, QHostAddress *last);
 
-// Splits an inclusive range into the fewest CIDR blocks, as (network, prefix
-// length), in ascending order. Both ends must be of one family.
-QList<QPair<QHostAddress, int>> toCidrs(const QHostAddress &first, const QHostAddress &last);
+// Splits an address list into its items. Items are separated by ";", ",",
+// white space or new lines; anything after "#" on a line is a comment.
+QStringList splitList(const QString &text);
+
+// The stored form of a list: its items joined by "; ".
+QString joinList(const QStringList &items);
+
+// Whether the address lies in [first, last] (same family).
+bool contains(const QHostAddress &first, const QHostAddress &last, const QHostAddress &addr);
 
 QString directionToString(BlockDirection d);         // "both", "out", "in" (storage)
 BlockDirection directionFromString(const QString &s);

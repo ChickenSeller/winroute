@@ -114,11 +114,10 @@ MainWindow::MainWindow(Engine *engine, QWidget *parent)
     if (!m_engine->applyGatewayConfig(ProxyGateway::loadConfig(), &gwError))
         logError(tr("Proxy gateway: %1").arg(gwError));
 
-    // The IP blacklist, from WinRoute.ini: handed to the backend before it
-    // starts, so the driver installs it with the rest of its rules.
+    // The IP blacklist, from WinRoute.ini. Windows' filtering platform enforces
+    // it on its own, whatever the capture backend and whether capture runs.
     {
         const IpBlacklist blacklist = IpBlacklist::load();
-        m_engine->applyBlacklist(blacklist);
         if (blacklist.enabled)
             logBlacklistState(blacklist);
     }
@@ -461,7 +460,7 @@ void MainWindow::createToolBar()
     connect(checker, &QAction::triggered, this, &MainWindow::showProxyChecker);
     connect(proxyServer, &QAction::triggered, this, &MainWindow::showProxyServerSettings);
     auto *blacklist = new QAction(icons::ipBlacklist(), tr("IP Blacklist"), this);
-    blacklist->setToolTip(tr("Block all traffic to and from chosen IP addresses and ranges, inbound and outbound, in the network driver."));
+    blacklist->setToolTip(tr("Refuse all traffic with chosen IP addresses and ranges, inbound and outbound, whichever capture driver is in use."));
     blacklist->setStatusTip(tr("Block traffic to and from chosen addresses"));
     connect(blacklist, &QAction::triggered, this, &MainWindow::showIpBlacklist);
     m_toolBar->addAction(proxyServers);
@@ -1165,20 +1164,21 @@ void MainWindow::showIpBlacklist()
         return;
     const IpBlacklist blacklist = dlg.blacklist();
     blacklist.save();
-    m_engine->applyBlacklist(blacklist);
     logBlacklistState(blacklist);
 }
 
+// Applies the blacklist and logs the outcome.
 void MainWindow::logBlacklistState(const IpBlacklist &blacklist)
 {
-    if (!blacklist.enabled) {
-        logNormal(tr("IP blacklist: off"));
+    QString error;
+    if (!m_engine->applyBlacklist(blacklist, &error)) {
+        logError(tr("IP blacklist: %1").arg(error));
         return;
     }
-    const int active = m_engine->blacklistRangeCount();
-    logNormal(tr("IP blacklist: on, %1 entries blocked in the driver").arg(active));
-    if (!m_engine->isRunning())
-        logNormal(tr("IP blacklist: takes effect when interception starts"));
+    if (blacklist.enabled)
+        logNormal(tr("IP blacklist: on, %1 address range(s) blocked").arg(m_engine->blacklistRangeCount()));
+    else
+        logNormal(tr("IP blacklist: off"));
 }
 
 void MainWindow::showAbout()

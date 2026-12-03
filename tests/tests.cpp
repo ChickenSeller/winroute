@@ -5,6 +5,7 @@
 #include "core/CertAuthority.h"
 #include "core/DnsMessage.h"
 #include "core/IpBlacklist.h"
+#include "core/IpBlocker.h"
 #include "core/FakeDns.h"
 #include "core/FlowTable.h"
 #include "core/HttpParse.h"
@@ -514,10 +515,12 @@ static void testIpBlacklist()
     CHECK(ipblock::parse("1.2.3.4", &a, &b) && a == QHostAddress("1.2.3.4") && b == a);
     CHECK(ipblock::parse(" 10.0.0.0/8 ", &a, &b) && a == QHostAddress("10.0.0.0") && b == QHostAddress("10.255.255.255"));
     CHECK(ipblock::parse("192.168.1.5/24", &a, &b) && a == QHostAddress("192.168.1.0") && b == QHostAddress("192.168.1.255"));
-    CHECK(ipblock::parse("1.2.3.4 - 1.2.3.200", &a, &b) && a == QHostAddress("1.2.3.4") && b == QHostAddress("1.2.3.200"));
+    CHECK(ipblock::parse("1.2.3.4-1.2.3.200", &a, &b) && a == QHostAddress("1.2.3.4") && b == QHostAddress("1.2.3.200"));
     CHECK(ipblock::parse("2001:db8::/32", &a, &b) && a == QHostAddress("2001:db8::")
           && b == QHostAddress("2001:db8:ffff:ffff:ffff:ffff:ffff:ffff"));
-    CHECK(ipblock::parse("::ffff:1.2.3.4", &a, &b) && a == QHostAddress("1.2.3.4"));   // mapped -> IPv4
+    CHECK(ipblock::parse("::-::1", &a, &b) && a.protocol() == QAbstractSocket::IPv6Protocol);   // "::" stays IPv6
+    CHECK(ipblock::parse("::ffff:1.2.3.4", &a, &b) && a == QHostAddress("1.2.3.4"));             // mapped -> IPv4
+    CHECK(ipblock::parse("0.0.0.0/0", &a, &b) && b == QHostAddress("255.255.255.255"));
     // Rejected: reversed or mixed ranges, shorthand, bad prefix, junk.
     CHECK(!ipblock::parse("1.2.3.200-1.2.3.4", &a, &b));
     CHECK(!ipblock::parse("1.2.3.4-::1", &a, &b));
@@ -526,49 +529,57 @@ static void testIpBlacklist()
     CHECK(!ipblock::parse("example.com", &a, &b));
     CHECK(!ipblock::parse("", &a, &b));
 
-    // Ranges into the fewest CIDR blocks, edges included.
-    auto cidrs = ipblock::toCidrs(QHostAddress("1.2.3.4"), QHostAddress("1.2.3.4"));
-    CHECK(cidrs.size() == 1 && cidrs[0].first == QHostAddress("1.2.3.4") && cidrs[0].second == 32);
-    cidrs = ipblock::toCidrs(QHostAddress("10.0.0.0"), QHostAddress("10.255.255.255"));
-    CHECK(cidrs.size() == 1 && cidrs[0].second == 8);
-    cidrs = ipblock::toCidrs(QHostAddress("1.2.3.4"), QHostAddress("1.2.3.200"));
-    {
-        const QList<int> want = {30, 29, 28, 27, 26, 26, 29, 32};
-        QList<int> got;
-        quint64 covered = 0;
-        for (const auto &c : cidrs) {
-            got << c.second;
-            covered += quint64(1) << (32 - c.second);
-        }
-        CHECK(got == want && covered == 197);
-        CHECK(cidrs.first().first == QHostAddress("1.2.3.4") && cidrs.last().first == QHostAddress("1.2.3.200"));
-    }
-    cidrs = ipblock::toCidrs(QHostAddress("0.0.0.0"), QHostAddress("255.255.255.255"));
-    CHECK(cidrs.size() == 1 && cidrs[0].second == 0);
-    cidrs = ipblock::toCidrs(QHostAddress("255.255.255.254"), QHostAddress("255.255.255.255"));   // no wrap-around
-    CHECK(cidrs.size() == 1 && cidrs[0].first == QHostAddress("255.255.255.254") && cidrs[0].second == 31);
-    cidrs = ipblock::toCidrs(QHostAddress("::"), QHostAddress("::1"));
-    CHECK(cidrs.size() == 1 && cidrs[0].second == 127);
-    cidrs = ipblock::toCidrs(QHostAddress("2001:db8::"), QHostAddress("2001:db8:ffff:ffff:ffff:ffff:ffff:ffff"));
-    CHECK(cidrs.size() == 1 && cidrs[0].second == 32);
-    CHECK(ipblock::toCidrs(QHostAddress("1.2.3.4"), QHostAddress("::1")).isEmpty());
+    // A rule's list: ; , spaces and new lines separate items, # starts a
+    // comment, and a range may have spaces around its dash.
+    const QStringList items = ipblock::splitList("1.2.3.4; 10.0.0.0/8,5.6.7.1 - 5.6.7.9\n"
+                                                 "2001:db8::1   # a comment; 9.9.9.9 is not an item\n\n198.51.100.7");
+    CHECK(items == (QStringList{"1.2.3.4", "10.0.0.0/8", "5.6.7.1-5.6.7.9", "2001:db8::1", "198.51.100.7"}));
+    CHECK(ipblock::joinList(items) == "1.2.3.4; 10.0.0.0/8; 5.6.7.1-5.6.7.9; 2001:db8::1; 198.51.100.7");
+    CHECK(ipblock::splitList("  # only a comment  ").isEmpty());
 
-    // Only enabled, valid entries count, and only with the master switch on.
+    CHECK(ipblock::contains(QHostAddress("10.0.0.0"), QHostAddress("10.255.255.255"), QHostAddress("10.1.2.3")));
+    CHECK(!ipblock::contains(QHostAddress("10.0.0.0"), QHostAddress("10.255.255.255"), QHostAddress("11.0.0.0")));
+    CHECK(ipblock::contains(QHostAddress("10.0.0.0"), QHostAddress("10.255.255.255"), QHostAddress("::ffff:10.1.2.3")));
+    CHECK(!ipblock::contains(QHostAddress("10.0.0.0"), QHostAddress("10.255.255.255"), QHostAddress("::1")));
+
+    // Rules: several non-contiguous items each; only enabled rules and valid
+    // items count, and only with the master switch on.
     IpBlacklist bl;
-    IpBlockEntry on, off, bad;
-    on.address = "203.0.113.0/24";
-    on.direction = BlockDirection::Inbound;
-    off.address = "198.51.100.1";
+    IpBlockRule scanners, off, mixed;
+    scanners.name = "Scanners";
+    scanners.addresses = "203.0.113.7; 198.51.100.0/24; 192.0.2.10-192.0.2.20";
+    scanners.direction = BlockDirection::Inbound;
+    off.addresses = "8.8.8.8";
     off.enabled = false;
-    bad.address = "not an address";
-    bl.entries << on << off << bad;
+    mixed.addresses = "not-an-address; 2001:db8::/32";
+    bl.rules << scanners << off << mixed;
     CHECK(bl.activeRanges().isEmpty());
     bl.enabled = true;
     const QList<IpBlockRange> active = bl.activeRanges();
-    CHECK(active.size() == 1 && active[0].first == QHostAddress("203.0.113.0")
-          && active[0].last == QHostAddress("203.0.113.255") && active[0].direction == BlockDirection::Inbound);
+    CHECK(active.size() == 4);
+    CHECK(active[0].first == QHostAddress("203.0.113.7") && active[0].direction == BlockDirection::Inbound);
+    CHECK(active[1].first == QHostAddress("198.51.100.0") && active[1].last == QHostAddress("198.51.100.255"));
+    CHECK(active[2].last == QHostAddress("192.0.2.20"));
+    CHECK(active[3].first == QHostAddress("2001:db8::") && active[3].direction == BlockDirection::Both);
     for (BlockDirection d : {BlockDirection::Both, BlockDirection::Outbound, BlockDirection::Inbound})
         CHECK(ipblock::directionFromString(ipblock::directionToString(d)) == d);
+
+    // WinRoute's own connections (relay, gateway, UDP tunnel) refuse outbound
+    // and two-way ranges, not inbound-only ones. The user-mode check follows the
+    // ranges whether or not the filtering platform accepts them (it needs
+    // administrator rights, which a test run may lack).
+    {
+        IpBlocker blocker;
+        QString err;
+        blocker.apply(active, &err);
+        CHECK(!IpBlocker::blocksOutbound(QHostAddress("203.0.113.7")));     // the inbound-only rule
+        CHECK(!IpBlocker::blocksOutbound(QHostAddress("198.51.100.99")));   // ditto
+        CHECK(IpBlocker::blocksOutbound(QHostAddress("2001:db8::abcd")));   // a two-way rule
+        CHECK(!IpBlocker::blocksOutbound(QHostAddress("2001:db9::1")));
+        CHECK(!IpBlocker::blocksOutbound(QHostAddress()));
+        blocker.apply({}, &err);
+        CHECK(!IpBlocker::blocksOutbound(QHostAddress("2001:db8::abcd")));
+    }
 }
 
 static void testDns()

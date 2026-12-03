@@ -72,23 +72,7 @@ int compare(const Bits &x, const Bits &y)
     return 0;
 }
 
-// The number of low-order zero bits (all of them for an all-zero address).
-int trailingZeros(const Bits &x)
-{
-    int n = 0;
-    for (int i = x.bytes() - 1; i >= 0; --i) {
-        if (x.b[i] == 0) {
-            n += 8;
-            continue;
-        }
-        for (quint8 v = x.b[i]; !(v & 1); v >>= 1)
-            ++n;
-        break;
-    }
-    return n;
-}
-
-// x with its k low-order bits set (k = 0 leaves it unchanged) or cleared.
+// x with its k low-order bits set or cleared (k = 0 leaves it unchanged).
 Bits withLowBits(Bits x, int k, bool set)
 {
     for (int i = x.bytes() - 1; i >= 0 && k > 0; --i, k -= 8) {
@@ -96,15 +80,6 @@ Bits withLowBits(Bits x, int k, bool set)
         x.b[i] = set ? quint8(x.b[i] | mask) : quint8(x.b[i] & ~mask);
     }
     return x;
-}
-
-// Adds one; true when it wraps around past the largest address.
-bool increment(Bits &x)
-{
-    for (int i = x.bytes() - 1; i >= 0; --i)
-        if (++x.b[i] != 0)
-            return false;
-    return true;
 }
 
 bool parseAddress(const QString &s0, QHostAddress *out)
@@ -130,9 +105,9 @@ bool parseAddress(const QString &s0, QHostAddress *out)
 
 namespace ipblock {
 
-bool parse(const QString &text, QHostAddress *first, QHostAddress *last)
+bool parse(const QString &item, QHostAddress *first, QHostAddress *last)
 {
-    const QString t = text.trimmed();
+    const QString t = item.trimmed();
     if (t.isEmpty())
         return false;
     const qsizetype slash = t.indexOf(u'/');
@@ -166,24 +141,32 @@ bool parse(const QString &text, QHostAddress *first, QHostAddress *last)
     return true;
 }
 
-QList<QPair<QHostAddress, int>> toCidrs(const QHostAddress &first, const QHostAddress &last)
+QStringList splitList(const QString &text)
 {
-    QList<QPair<QHostAddress, int>> out;
-    Bits cur, end;
-    if (!toBits(first, &cur) || !toBits(last, &end) || cur.bits != end.bits || compare(cur, end) > 0)
-        return out;
-    for (;;) {
-        // The largest aligned block that starts here and does not pass the end.
-        int k = qMin(trailingZeros(cur), cur.bits);
-        while (k > 0 && compare(withLowBits(cur, k, true), end) > 0)
-            --k;
-        out.append({fromBits(cur), cur.bits - k});
-        Bits blockLast = withLowBits(cur, k, true);
-        if (compare(blockLast, end) >= 0 || increment(blockLast))
-            break;
-        cur = blockLast;
+    static const QRegularExpression sep(QStringLiteral("[;,\\s]+"));
+    QStringList items;
+    for (QString line : text.split(u'\n')) {
+        const qsizetype hash = line.indexOf(u'#');
+        if (hash >= 0)
+            line.truncate(hash);
+        // A range may be written with spaces around its dash ("a - b").
+        static const QRegularExpression dash(QStringLiteral("\\s*-\\s*"));
+        line.replace(dash, QStringLiteral("-"));
+        items += line.split(sep, Qt::SkipEmptyParts);
     }
-    return out;
+    return items;
+}
+
+QString joinList(const QStringList &items)
+{
+    return items.join(QStringLiteral("; "));
+}
+
+bool contains(const QHostAddress &first, const QHostAddress &last, const QHostAddress &addr)
+{
+    Bits lo, hi, x;
+    return toBits(first, &lo) && toBits(last, &hi) && toBits(addr, &x) && lo.bits == x.bits && hi.bits == x.bits
+           && compare(lo, x) <= 0 && compare(x, hi) <= 0;
 }
 
 QString directionToString(BlockDirection d)
@@ -213,16 +196,15 @@ IpBlacklist IpBlacklist::load()
     IpBlacklist bl;
     s.beginGroup(QStringLiteral("ipBlacklist"));
     bl.enabled = s.value(QStringLiteral("enabled"), false).toBool();
-    const int n = s.beginReadArray(QStringLiteral("entries"));
+    const int n = s.beginReadArray(QStringLiteral("rules"));
     for (int i = 0; i < n; ++i) {
         s.setArrayIndex(i);
-        IpBlockEntry e;
-        e.enabled = s.value(QStringLiteral("enabled"), true).toBool();
-        e.address = s.value(QStringLiteral("address")).toString().trimmed();
-        e.direction = ipblock::directionFromString(s.value(QStringLiteral("direction")).toString());
-        e.note = s.value(QStringLiteral("note")).toString();
-        if (!e.address.isEmpty())
-            bl.entries.append(e);
+        IpBlockRule r;
+        r.enabled = s.value(QStringLiteral("enabled"), true).toBool();
+        r.name = s.value(QStringLiteral("name")).toString();
+        r.addresses = s.value(QStringLiteral("addresses")).toString().trimmed();
+        r.direction = ipblock::directionFromString(s.value(QStringLiteral("direction")).toString());
+        bl.rules.append(r);
     }
     s.endArray();
     s.endGroup();
@@ -233,16 +215,16 @@ void IpBlacklist::save() const
 {
     QSettings s = util::appSettings();
     s.beginGroup(QStringLiteral("ipBlacklist"));
-    s.remove(QStringLiteral("entries"));   // drop rows past the new end
+    s.remove(QStringLiteral("rules"));   // drop rows past the new end
     s.setValue(QStringLiteral("enabled"), enabled);
-    s.beginWriteArray(QStringLiteral("entries"), int(entries.size()));
-    for (int i = 0; i < entries.size(); ++i) {
-        const IpBlockEntry &e = entries[i];
+    s.beginWriteArray(QStringLiteral("rules"), int(rules.size()));
+    for (int i = 0; i < rules.size(); ++i) {
+        const IpBlockRule &r = rules[i];
         s.setArrayIndex(i);
-        s.setValue(QStringLiteral("enabled"), e.enabled);
-        s.setValue(QStringLiteral("address"), e.address);
-        s.setValue(QStringLiteral("direction"), ipblock::directionToString(e.direction));
-        s.setValue(QStringLiteral("note"), e.note);
+        s.setValue(QStringLiteral("enabled"), r.enabled);
+        s.setValue(QStringLiteral("name"), r.name);
+        s.setValue(QStringLiteral("addresses"), r.addresses);
+        s.setValue(QStringLiteral("direction"), ipblock::directionToString(r.direction));
     }
     s.endArray();
     s.endGroup();
@@ -253,11 +235,15 @@ QList<IpBlockRange> IpBlacklist::activeRanges() const
     QList<IpBlockRange> out;
     if (!enabled)
         return out;
-    for (const IpBlockEntry &e : entries) {
-        IpBlockRange r;
-        if (e.enabled && ipblock::parse(e.address, &r.first, &r.last)) {
-            r.direction = e.direction;
-            out.append(r);
+    for (const IpBlockRule &r : rules) {
+        if (!r.enabled)
+            continue;
+        for (const QString &item : ipblock::splitList(r.addresses)) {
+            IpBlockRange range;
+            if (ipblock::parse(item, &range.first, &range.last)) {
+                range.direction = r.direction;
+                out.append(range);
+            }
         }
     }
     return out;

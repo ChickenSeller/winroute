@@ -1,5 +1,6 @@
 #include "UdpRelaySession.h"
 #include "DnsClient.h"
+#include "IpBlocker.h"
 #include "Logger.h"
 #include "NetInterfaces.h"
 #include "NetFilterApi.h"
@@ -427,6 +428,15 @@ void UdpRelaySession::sendThrough(const UdpDatagram &dg)
     }
     quint16 port = 0;
     const QHostAddress target = sockaddrToHost(dg.remote, &port);
+    // The IP blacklist: a tunnelled datagram's target never appears on this
+    // computer's wire, so the system cannot refuse it; drop it here.
+    if (!dg.fakeIp && IpBlocker::blocksOutbound(target)) {
+        if (!m_blacklistLogged) {
+            m_blacklistLogged = true;
+            logNormal(QCoreApplication::translate("Relay", "%1 - %2 blocked by the IP blacklist (UDP)").arg(m_appName, m_targetText));
+        }
+        return;
+    }
 
     QByteArray pkt;
     pkt.append('\0');

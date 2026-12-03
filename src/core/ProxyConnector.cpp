@@ -1,5 +1,6 @@
 #include "ProxyConnector.h"
 #include "DnsClient.h"
+#include "IpBlocker.h"
 #include "NetInterfaces.h"
 #include "Utils.h"
 
@@ -123,6 +124,16 @@ void ProxyConnector::connectFirst()
     if (!m_socket) {
         fail(QCoreApplication::translate("ProxyConnector", "Connection closed"));
         return;
+    }
+    // The IP blacklist. The system refuses a direct connection to a listed
+    // address by itself, but a target or chained proxy reached through a proxy
+    // never appears on this computer's wire, so every address known here is
+    // checked. A name the proxy resolves cannot be.
+    for (const Endpoint &e : m_endpoints) {
+        if (IpBlocker::blocksOutbound(e.ip)) {
+            fail(QCoreApplication::translate("ProxyConnector", "%1 is blocked by the IP blacklist").arg(e.ip.toString()));
+            return;
+        }
     }
     m_stage = Stage::Connecting;
     connect(m_socket, &QTcpSocket::connected, this, &ProxyConnector::onConnected);
