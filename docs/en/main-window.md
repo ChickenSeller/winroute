@@ -14,7 +14,7 @@ The upper part of the main window contains several tabs; the lower part shows th
 | Proxification Rules | Edit rules. See [Proxification Rules](./rules) |
 | Name Resolution | Choose whether host names are resolved locally or by the proxy. See [Name Resolution](./dns) |
 | Proxy Gateway | Let other devices reach the network through this computer. See [Proxy Gateway](./gateway) |
-| IP Blacklist | Block inbound and outbound traffic to and from chosen addresses and ranges. See [IP Blacklist](./blacklist) |
+| IP Filter | Block or allow traffic by address, range, port and protocol. See [IP Filter](./blacklist) |
 | Disconnect | Close the selected connection |
 | End Process | End the process that owns the selected connection |
 | Proxy Checker | Test whether a proxy server works. See [Proxy Checker](./checker) |
