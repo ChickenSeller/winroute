@@ -571,6 +571,19 @@ static void testIpBlacklist()
     CHECK(ipblock::joinList(records) == "1.2.3.4,5.6.7.8:80; 10.0.0.0/8; [2001:db8::1]:53");
     CHECK(ipblock::splitList("  # only a comment  ").isEmpty());
 
+    // 0.18.x lists, which also separated items with spaces, become one item
+    // per line with their comments kept, and mean what they meant.
+    CHECK(ipblock::upgradeLegacyList("1.2.3.4 5.6.7.8, 9.9.9.0/24;10.0.0.1 - 10.0.0.9   # scanners\n"
+                                     "# just a note\n\n2001:db8::1")
+          == "1.2.3.4\n5.6.7.8\n9.9.9.0/24\n10.0.0.1-10.0.0.9   # scanners\n# just a note\n2001:db8::1");
+    {
+        IpFilterEntry le;
+        const QStringList upgraded = ipblock::splitList(ipblock::upgradeLegacyList("1.2.3.4 5.6.7.8\n10.0.0.1 - 10.0.0.9"));
+        CHECK(upgraded.size() == 3);
+        for (const QString &r : upgraded)
+            CHECK(ipblock::parseEntry(r, &le));
+    }
+
     CHECK(ipblock::contains(QHostAddress("10.0.0.0"), QHostAddress("10.255.255.255"), QHostAddress("10.1.2.3")));
     CHECK(!ipblock::contains(QHostAddress("10.0.0.0"), QHostAddress("10.255.255.255"), QHostAddress("11.0.0.0")));
     CHECK(ipblock::contains(QHostAddress("10.0.0.0"), QHostAddress("10.255.255.255"), QHostAddress("::ffff:10.1.2.3")));

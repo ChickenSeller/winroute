@@ -141,6 +141,34 @@ bool parse(const QString &item, QHostAddress *first, QHostAddress *last)
     return true;
 }
 
+QString upgradeLegacyList(const QString &text)
+{
+    // 0.18.x: items separated by ";", ",", white space or new lines, a range
+    // possibly with spaces around its dash, "#" starting a comment.
+    static const QRegularExpression sep(QStringLiteral("[;,\\s]+"));
+    static const QRegularExpression dash(QStringLiteral("\\s*-\\s*"));
+    QStringList lines;
+    for (const QString &line : text.split(u'\n')) {
+        QString code = line, comment;
+        const qsizetype hash = line.indexOf(u'#');
+        if (hash >= 0) {
+            code = line.left(hash);
+            comment = line.mid(hash).trimmed();
+        }
+        code.replace(dash, QStringLiteral("-"));
+        QStringList items = code.split(sep, Qt::SkipEmptyParts);
+        if (items.isEmpty()) {
+            if (!comment.isEmpty())
+                lines << comment;
+            continue;
+        }
+        if (!comment.isEmpty())
+            items.last() += u"   " + comment;
+        lines << items;
+    }
+    return lines.join(u'\n');
+}
+
 QStringList splitList(const QString &text)
 {
     static const QRegularExpression space(QStringLiteral("\\s+"));
@@ -335,6 +363,9 @@ IpBlacklist IpBlacklist::load()
     IpBlacklist bl;
     s.beginGroup(QStringLiteral("ipBlacklist"));
     bl.enabled = s.value(QStringLiteral("enabled"), false).toBool();
+    // Lists saved before format 2 (0.18.x) separated addresses with spaces as
+    // well; rewrite them one address per line.
+    const bool legacy = s.value(QStringLiteral("format"), 1).toInt() < 2;
     const int n = s.beginReadArray(QStringLiteral("rules"));
     for (int i = 0; i < n; ++i) {
         s.setArrayIndex(i);
@@ -342,6 +373,8 @@ IpBlacklist IpBlacklist::load()
         r.enabled = s.value(QStringLiteral("enabled"), true).toBool();
         r.name = s.value(QStringLiteral("name")).toString();
         r.addresses = s.value(QStringLiteral("addresses")).toString().trimmed();
+        if (legacy)
+            r.addresses = ipblock::upgradeLegacyList(r.addresses);
         r.direction = ipblock::directionFromString(s.value(QStringLiteral("direction")).toString());
         r.action = ipblock::actionFromString(s.value(QStringLiteral("action")).toString());
         bl.rules.append(r);
@@ -357,6 +390,7 @@ void IpBlacklist::save() const
     s.beginGroup(QStringLiteral("ipBlacklist"));
     s.remove(QStringLiteral("rules"));   // drop rows past the new end
     s.setValue(QStringLiteral("enabled"), enabled);
+    s.setValue(QStringLiteral("format"), 2);
     s.beginWriteArray(QStringLiteral("rules"), int(rules.size()));
     for (int i = 0; i < rules.size(); ++i) {
         const IpBlockRule &r = rules[i];

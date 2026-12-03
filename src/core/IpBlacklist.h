@@ -97,6 +97,10 @@ bool parseEntry(const QString &record, IpFilterEntry *entry);
 // anything after "#" on a line a comment, and white space removed.
 QStringList splitList(const QString &text);
 
+// Rewrites a list saved by 0.18.x, whose items could also be separated by
+// white space, one item per line, keeping its comments.
+QString upgradeLegacyList(const QString &text);
+
 // The displayed form of a list of records: joined by "; ".
 QString joinList(const QStringList &items);
 
