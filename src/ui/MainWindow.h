@@ -80,6 +80,8 @@ private:
     void showEncryption();
     void showProxyChecker();
     void showProxyServerSettings();
+    void showIpBlacklist();
+    void logBlacklistState(const IpBlacklist &blacklist);
     void showCapture();
     void showAbout();
     void showTips();         // the "Did You Know?" dialog

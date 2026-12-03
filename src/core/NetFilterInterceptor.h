@@ -33,6 +33,7 @@ public:
     bool isRunning() const override { return m_running; }
     void setRules(RuleEnginePtr rules) override;
     void setLocalDnsAvailable(bool available) override { m_localDnsAvailable = available; }
+    void setBlacklist(const QList<IpBlockRange> &ranges) override;
 
     // Copies netfilter2.sys next to the executable into System32\drivers and registers
     // the service if needed; removes both again. Used by start() and by the installer
@@ -138,6 +139,7 @@ private:
     QList<QPair<QString, quint16>> m_proxyHostPorts;   // proxies configured by host name, to resolve
     bool m_loopResolve = true;         // ProfileOptions.loopDetectionResolve (all guarded by m_rulesMutex)
     bool m_udpProxyMode = false;       // ProfileOptions.udpMode == "mode_proxy" (guarded by m_rulesMutex)
+    QList<IpBlockRange> m_blacklist;   // dropped in the driver, ahead of all else (guarded by m_rulesMutex)
 
     // Background resolver for host-name proxies (loop detection).
     std::thread m_proxyResolver;

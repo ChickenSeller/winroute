@@ -349,6 +349,37 @@ QIcon proxyService()
     });
 }
 
+QIcon ipBlacklist()
+{
+    return render([](QPainter &p, double s) {
+        // A shield (this computer's boundary)...
+        QPainterPath shield;
+        shield.moveTo(s * 0.42, s * 0.05);
+        shield.cubicTo(s * 0.30, s * 0.13, s * 0.18, s * 0.15, s * 0.07, s * 0.15);
+        shield.lineTo(s * 0.07, s * 0.45);
+        shield.cubicTo(s * 0.07, s * 0.69, s * 0.23, s * 0.86, s * 0.42, s * 0.95);
+        shield.cubicTo(s * 0.61, s * 0.86, s * 0.77, s * 0.69, s * 0.77, s * 0.45);
+        shield.lineTo(s * 0.77, s * 0.15);
+        shield.cubicTo(s * 0.66, s * 0.15, s * 0.54, s * 0.13, s * 0.42, s * 0.05);
+        QLinearGradient g(0, 0, 0, s);
+        g.setColorAt(0, QColor(120, 160, 210));
+        g.setColorAt(1, QColor(40, 80, 140));
+        p.setPen(QPen(QColor(30, 60, 110), qMax(1.0, s / 26)));
+        p.setBrush(g);
+        p.drawPath(shield);
+        // ...with a "no entry" sign over its corner.
+        const QPointF c(s * 0.71, s * 0.71);
+        const double r = s * 0.25;
+        p.setPen(Qt::NoPen);
+        p.setBrush(Qt::white);
+        p.drawEllipse(c, r, r);
+        p.setPen(QPen(QColor(210, 50, 45), s * 0.075));
+        p.setBrush(Qt::NoBrush);
+        p.drawEllipse(c, r * 0.78, r * 0.78);
+        p.drawLine(c + QPointF(-r * 0.55, r * 0.55), c + QPointF(r * 0.55, -r * 0.55));
+    });
+}
+
 QIcon direct()
 {
     return render([](QPainter &p, double s) {

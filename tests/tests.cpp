@@ -4,6 +4,7 @@
 #include "core/Capture.h"
 #include "core/CertAuthority.h"
 #include "core/DnsMessage.h"
+#include "core/IpBlacklist.h"
 #include "core/FakeDns.h"
 #include "core/FlowTable.h"
 #include "core/HttpParse.h"
@@ -504,6 +505,71 @@ static void testRules()
 }
 
 // ---- DNS -------------------------------------------------------------------
+
+// ---- IP blacklist ----------------------------------------------------------
+
+static void testIpBlacklist()
+{
+    QHostAddress a, b;
+    CHECK(ipblock::parse("1.2.3.4", &a, &b) && a == QHostAddress("1.2.3.4") && b == a);
+    CHECK(ipblock::parse(" 10.0.0.0/8 ", &a, &b) && a == QHostAddress("10.0.0.0") && b == QHostAddress("10.255.255.255"));
+    CHECK(ipblock::parse("192.168.1.5/24", &a, &b) && a == QHostAddress("192.168.1.0") && b == QHostAddress("192.168.1.255"));
+    CHECK(ipblock::parse("1.2.3.4 - 1.2.3.200", &a, &b) && a == QHostAddress("1.2.3.4") && b == QHostAddress("1.2.3.200"));
+    CHECK(ipblock::parse("2001:db8::/32", &a, &b) && a == QHostAddress("2001:db8::")
+          && b == QHostAddress("2001:db8:ffff:ffff:ffff:ffff:ffff:ffff"));
+    CHECK(ipblock::parse("::ffff:1.2.3.4", &a, &b) && a == QHostAddress("1.2.3.4"));   // mapped -> IPv4
+    // Rejected: reversed or mixed ranges, shorthand, bad prefix, junk.
+    CHECK(!ipblock::parse("1.2.3.200-1.2.3.4", &a, &b));
+    CHECK(!ipblock::parse("1.2.3.4-::1", &a, &b));
+    CHECK(!ipblock::parse("10.1", &a, &b));
+    CHECK(!ipblock::parse("1.2.3.4/33", &a, &b));
+    CHECK(!ipblock::parse("example.com", &a, &b));
+    CHECK(!ipblock::parse("", &a, &b));
+
+    // Ranges into the fewest CIDR blocks, edges included.
+    auto cidrs = ipblock::toCidrs(QHostAddress("1.2.3.4"), QHostAddress("1.2.3.4"));
+    CHECK(cidrs.size() == 1 && cidrs[0].first == QHostAddress("1.2.3.4") && cidrs[0].second == 32);
+    cidrs = ipblock::toCidrs(QHostAddress("10.0.0.0"), QHostAddress("10.255.255.255"));
+    CHECK(cidrs.size() == 1 && cidrs[0].second == 8);
+    cidrs = ipblock::toCidrs(QHostAddress("1.2.3.4"), QHostAddress("1.2.3.200"));
+    {
+        const QList<int> want = {30, 29, 28, 27, 26, 26, 29, 32};
+        QList<int> got;
+        quint64 covered = 0;
+        for (const auto &c : cidrs) {
+            got << c.second;
+            covered += quint64(1) << (32 - c.second);
+        }
+        CHECK(got == want && covered == 197);
+        CHECK(cidrs.first().first == QHostAddress("1.2.3.4") && cidrs.last().first == QHostAddress("1.2.3.200"));
+    }
+    cidrs = ipblock::toCidrs(QHostAddress("0.0.0.0"), QHostAddress("255.255.255.255"));
+    CHECK(cidrs.size() == 1 && cidrs[0].second == 0);
+    cidrs = ipblock::toCidrs(QHostAddress("255.255.255.254"), QHostAddress("255.255.255.255"));   // no wrap-around
+    CHECK(cidrs.size() == 1 && cidrs[0].first == QHostAddress("255.255.255.254") && cidrs[0].second == 31);
+    cidrs = ipblock::toCidrs(QHostAddress("::"), QHostAddress("::1"));
+    CHECK(cidrs.size() == 1 && cidrs[0].second == 127);
+    cidrs = ipblock::toCidrs(QHostAddress("2001:db8::"), QHostAddress("2001:db8:ffff:ffff:ffff:ffff:ffff:ffff"));
+    CHECK(cidrs.size() == 1 && cidrs[0].second == 32);
+    CHECK(ipblock::toCidrs(QHostAddress("1.2.3.4"), QHostAddress("::1")).isEmpty());
+
+    // Only enabled, valid entries count, and only with the master switch on.
+    IpBlacklist bl;
+    IpBlockEntry on, off, bad;
+    on.address = "203.0.113.0/24";
+    on.direction = BlockDirection::Inbound;
+    off.address = "198.51.100.1";
+    off.enabled = false;
+    bad.address = "not an address";
+    bl.entries << on << off << bad;
+    CHECK(bl.activeRanges().isEmpty());
+    bl.enabled = true;
+    const QList<IpBlockRange> active = bl.activeRanges();
+    CHECK(active.size() == 1 && active[0].first == QHostAddress("203.0.113.0")
+          && active[0].last == QHostAddress("203.0.113.255") && active[0].direction == BlockDirection::Inbound);
+    for (BlockDirection d : {BlockDirection::Both, BlockDirection::Outbound, BlockDirection::Inbound})
+        CHECK(ipblock::directionFromString(ipblock::directionToString(d)) == d);
+}
 
 static void testDns()
 {
@@ -2294,6 +2360,7 @@ int main(int argc, char **argv)
     testProfile();
     testYamlProfile();
     testRules();
+    testIpBlacklist();
     testDns();
     testProxies();
     testProxyDns();

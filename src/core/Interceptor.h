@@ -1,7 +1,9 @@
 #pragma once
 
+#include "IpBlacklist.h"
 #include "RuleEngine.h"
 
+#include <QList>
 #include <QString>
 
 class FlowTable;
@@ -37,4 +39,9 @@ public:
     // Result of the local DNS probe, used when "Detect DNS settings automatically" is on:
     // names are resolved through the proxy only while local DNS is unavailable.
     virtual void setLocalDnsAvailable(bool available) = 0;
+
+    // The IP blacklist to enforce (empty: none). Traffic to or from these ranges
+    // is dropped in the driver, ahead of everything else, WinRoute's own
+    // connections included. Takes effect at once when running, else at start.
+    virtual void setBlacklist(const QList<IpBlockRange> &ranges) = 0;
 };

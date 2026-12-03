@@ -64,6 +64,7 @@ set(CORE_SOURCES
     src/core/ProxyDns.h           src/core/ProxyDns.cpp
     src/core/NetworkWatcher.h     src/core/NetworkWatcher.cpp
     src/core/ProxyGateway.h       src/core/ProxyGateway.cpp
+    src/core/IpBlacklist.h        src/core/IpBlacklist.cpp
     src/core/Relay.h              src/core/Relay.cpp
     src/core/Capture.h            src/core/Capture.cpp
     src/core/CertAuthority.h      src/core/CertAuthority.cpp
@@ -100,6 +101,7 @@ set(UI_SOURCES
     src/ui/HttpProxiesDialog.ui   src/ui/ServicesDialog.ui       src/ui/EncryptionDialog.ui
     src/ui/ProxyCheckerDialog.h   src/ui/ProxyCheckerDialog.cpp  src/ui/ProxyCheckerDialog.ui
     src/ui/ProxyGatewayDialog.h   src/ui/ProxyGatewayDialog.cpp   src/ui/ProxyGatewayDialog.ui
+    src/ui/IpBlacklistDialog.h    src/ui/IpBlacklistDialog.cpp
     src/ui/Icons.h                src/ui/Icons.cpp
     src/ui/Language.h             src/ui/Language.cpp
     src/ui/Updater.h              src/ui/Updater.cpp

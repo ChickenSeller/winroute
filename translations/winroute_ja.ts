@@ -942,6 +942,10 @@ Continue?</source>
       <translation>ドライバーのルールを追加できません（%1）：%2</translation>
     </message>
     <message>
+      <source>IP blacklist: cannot add driver rule for %1/%2: %3</source>
+      <translation>IP ブラックリスト：%1/%2 のドライバールールを追加できません：%3</translation>
+    </message>
+    <message>
       <source>Administrator rights are required to control the network driver</source>
       <translation>ネットワークドライバーの制御には管理者権限が必要です</translation>
     </message>
@@ -956,6 +960,10 @@ Continue?</source>
     <message>
       <source>Cannot update UDP filtering: %1</source>
       <translation>UDP フィルタリングを更新できません：%1</translation>
+    </message>
+    <message>
+      <source>Cannot update the driver rules: %1</source>
+      <translation>ドライバーのルールを更新できません：%1</translation>
     </message>
     <message>
       <source>unknown</source>
@@ -1042,8 +1050,111 @@ Continue?</source>
       <translation>WinDivert はネットワーク層を開けませんでした（エラー %1）。管理者権限が必要です。</translation>
     </message>
     <message>
+      <source>IP blacklist: WinDivert rejected the filter (error %1): %2</source>
+      <translation>IP ブラックリスト：WinDivert がフィルターを拒否しました（エラー %1）：%2</translation>
+    </message>
+    <message>
       <source>%1 (PID %2) is the proxy server at %3; its connections go directly to prevent a connection loop</source>
       <translation>%1（PID %2）はプロキシサーバー %3 のプログラムです。接続ループを防ぐため、その接続は直接送ります</translation>
+    </message>
+  </context>
+  <context>
+    <name>IpBlacklistDialog</name>
+    <message>
+      <source>Outbound only</source>
+      <translation>送信のみ</translation>
+    </message>
+    <message>
+      <source>Inbound only</source>
+      <translation>受信のみ</translation>
+    </message>
+    <message>
+      <source>Inbound and outbound</source>
+      <translation>受信と送信</translation>
+    </message>
+    <message>
+      <source>IP Blacklist</source>
+      <translation>IP ブラックリスト</translation>
+    </message>
+    <message>
+      <source>Enable the IP &amp;blacklist</source>
+      <translation>IP ブラックリストを有効にする(&amp;B)</translation>
+    </message>
+    <message>
+      <source>Traffic to and from the addresses below is dropped by the network driver, before any rule or proxy applies, WinRoute's own connections and the proxy gateway included. An entry is a single address, a CIDR block (10.0.0.0/8) or a range (1.2.3.4-1.2.3.200), IPv4 or IPv6. It matches the remote end of the traffic: the destination when outbound, the source when inbound.</source>
+      <translation>以下のアドレスとの間のトラフィックは、どのルールやプロキシよりも先にネットワークドライバーで破棄されます。WinRoute 自身の接続やプロキシゲートウェイも例外ではありません。項目には単一のアドレス、CIDR ブロック（10.0.0.0/8）、アドレス範囲（1.2.3.4-1.2.3.200）を指定でき、IPv4 と IPv6 に対応します。照合するのは通信の相手側で、送信時は宛先、受信時は送信元です。</translation>
+    </message>
+    <message>
+      <source>Address</source>
+      <translation>アドレス</translation>
+    </message>
+    <message>
+      <source>Direction</source>
+      <translation>方向</translation>
+    </message>
+    <message>
+      <source>Comment</source>
+      <translation>メモ</translation>
+    </message>
+    <message>
+      <source>&amp;Add...</source>
+      <translation>追加(&amp;A)...</translation>
+    </message>
+    <message>
+      <source>&amp;Edit...</source>
+      <translation>編集(&amp;E)...</translation>
+    </message>
+    <message>
+      <source>&amp;Remove</source>
+      <translation>削除(&amp;R)</translation>
+    </message>
+    <message>
+      <source>%1 to %2</source>
+      <translation>%1 ～ %2</translation>
+    </message>
+    <message>
+      <source>Not a valid address, CIDR block or range; this entry is ignored.</source>
+      <translation>有効なアドレス、CIDR ブロック、範囲ではないため、この項目は無視されます。</translation>
+    </message>
+    <message>
+      <source>Add to the IP Blacklist</source>
+      <translation>IP ブラックリストに追加</translation>
+    </message>
+    <message>
+      <source>Edit IP Blacklist Entry</source>
+      <translation>IP ブラックリストの項目を編集</translation>
+    </message>
+    <message>
+      <source>Addresses:</source>
+      <translation>アドレス：</translation>
+    </message>
+    <message>
+      <source>One per line: an address, a CIDR block or a range. Text after # on a line becomes that entry's note.</source>
+      <translation>1 行に 1 つ：単一のアドレス、CIDR ブロック、またはアドレス範囲。行の # 以降の文字はその項目のメモになります。</translation>
+    </message>
+    <message>
+      <source>Address:</source>
+      <translation>アドレス：</translation>
+    </message>
+    <message>
+      <source>Block:</source>
+      <translation>遮断：</translation>
+    </message>
+    <message>
+      <source>Comment:</source>
+      <translation>メモ：</translation>
+    </message>
+    <message>
+      <source>These are not valid addresses, CIDR blocks or ranges:
+
+%1</source>
+      <translation>次は有効なアドレス、CIDR ブロック、範囲ではありません：
+
+%1</translation>
+    </message>
+    <message>
+      <source>Please enter an address, a CIDR block or a range.</source>
+      <translation>アドレス、CIDR ブロック、または範囲を入力してください。</translation>
     </message>
   </context>
   <context>
@@ -1460,6 +1571,18 @@ Continue?</source>
       <translation>他のマシンがこのマシン経由でネットワークにアクセスできるようにします</translation>
     </message>
     <message>
+      <source>IP Blacklist</source>
+      <translation>IP ブラックリスト</translation>
+    </message>
+    <message>
+      <source>Block all traffic to and from chosen IP addresses and ranges, inbound and outbound, in the network driver.</source>
+      <translation>指定した IP アドレスや範囲との間のすべての受信・送信トラフィックを、ネットワークドライバーで遮断します。</translation>
+    </message>
+    <message>
+      <source>Block traffic to and from chosen addresses</source>
+      <translation>指定したアドレスとの通信を遮断します</translation>
+    </message>
+    <message>
       <source>Connections</source>
       <translation>接続</translation>
     </message>
@@ -1580,6 +1703,18 @@ This cannot be undone. Continue?</source>
     <message>
       <source>Configuration initialized; restarting WinRoute</source>
       <translation>設定を初期化しました。WinRoute を再起動します</translation>
+    </message>
+    <message>
+      <source>IP blacklist: off</source>
+      <translation>IP ブラックリスト：オフ</translation>
+    </message>
+    <message>
+      <source>IP blacklist: on, %1 entries blocked in the driver</source>
+      <translation>IP ブラックリスト：オン、%1 件をドライバーで遮断</translation>
+    </message>
+    <message>
+      <source>IP blacklist: takes effect when interception starts</source>
+      <translation>IP ブラックリスト：通信の捕捉が始まると有効になります</translation>
     </message>
     <message>
       <source>Did You Know?</source>

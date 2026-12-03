@@ -5,6 +5,7 @@
 #include "FakeDns.h"
 #include "FlowTable.h"
 #include "Interceptor.h"
+#include "IpBlacklist.h"
 #include "Profile.h"
 #include "ProxyGateway.h"
 #include "Relay.h"
@@ -42,6 +43,12 @@ public:
     bool applyGatewayConfig(const ProxyGateway::Config &config, QString *error);
     ProxyGateway *gateway() const { return m_gateway; }
 
+    // The IP blacklist (a global setting, like the gateway): its active ranges
+    // are handed to the capture backend, which drops their traffic in the
+    // driver, inbound and outbound. Takes effect at once while running.
+    void applyBlacklist(const IpBlacklist &blacklist);
+    int blacklistRangeCount() const { return int(m_blacklist.size()); }
+
     Relay *relay() const { return m_relay; }
 
     // Optional packet capture (off by default). Lives here, fed by the relay.
@@ -67,5 +74,6 @@ private:
     std::unique_ptr<Interceptor> m_interceptor;
     QString m_backendKey;
     RuleEnginePtr m_rules;
+    QList<IpBlockRange> m_blacklist;   // what the interceptor enforces
     bool m_running = false;
 };

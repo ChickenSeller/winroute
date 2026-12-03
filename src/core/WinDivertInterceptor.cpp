@@ -22,6 +22,7 @@
 #include <QStringList>
 
 #include <chrono>
+#include <functional>
 #include <cstring>
 #include <vector>
 
@@ -346,6 +347,8 @@ bool WinDivertInterceptor::start(const InterceptorContext &ctx, QString *error)
         }
     }
 
+    openDropHandles();
+
     {
         QMutexLocker lock(&m_connMutex);
         m_conns.clear();
@@ -390,9 +393,83 @@ void WinDivertInterceptor::stop()
             *h = INVALID_HANDLE_VALUE;
         }
     }
+    for (HANDLE h : m_dropHandles)
+        api->close(h);
+    m_dropHandles.clear();
     { QMutexLocker lock(&m_udpMutex); m_udpConns.clear(); }
     QMutexLocker lock(&m_connMutex);
     m_conns.clear();
+}
+
+// Opens the blacklist's drop handles. A handle's filter matches the remote end:
+// the destination of outbound packets, the source of inbound ones, so a local
+// address inside a listed range is never cut off. Ranges are packed several to a
+// filter; one that WinDivert rejects as too long is split in half and retried.
+void WinDivertInterceptor::openDropHandles()
+{
+    QList<IpBlockRange> ranges;
+    {
+        QMutexLocker lock(&m_rulesMutex);
+        ranges = m_blacklist;
+    }
+    if (ranges.isEmpty())
+        return;
+    const WinDivertApi *api = WinDivertApi::instance();
+
+    const auto match = [](const IpBlockRange &r, const char *field) {
+        const bool v6 = r.first.protocol() == QAbstractSocket::IPv6Protocol;
+        const QString f = QString::fromLatin1(v6 ? "ipv6." : "ip.") + QLatin1String(field);
+        if (r.first == r.last)
+            return QStringLiteral("%1 == %2").arg(f, r.first.toString());
+        return QStringLiteral("%1 >= %2 and %1 <= %3").arg(f, r.first.toString(), r.last.toString());
+    };
+    QStringList clauses;
+    for (const IpBlockRange &r : ranges) {
+        const QString out = QStringLiteral("(outbound and %1)").arg(match(r, "DstAddr"));
+        const QString in = QStringLiteral("(inbound and %1)").arg(match(r, "SrcAddr"));
+        clauses << (r.direction == BlockDirection::Outbound  ? out
+                    : r.direction == BlockDirection::Inbound ? in
+                                                             : out + QStringLiteral(" or ") + in);
+    }
+
+    constexpr INT16 kDropPriority = 1000;   // ahead of every other handle (they use -100..-102)
+    constexpr int kChunk = 8;
+    std::function<void(qsizetype, qsizetype)> open = [&](qsizetype from, qsizetype count) {
+        const QByteArray filter = clauses.mid(from, count).join(QStringLiteral(" or ")).toLatin1();
+        const HANDLE h = api->open(filter.constData(), WINDIVERT_LAYER_NETWORK, kDropPriority, WINDIVERT_FLAG_DROP);
+        if (h != INVALID_HANDLE_VALUE) {
+            m_dropHandles.push_back(h);
+            return;
+        }
+        const DWORD err = GetLastError();
+        if (err == ERROR_INVALID_PARAMETER && count > 1) {   // too long a filter: halve it
+            open(from, count / 2);
+            open(from + count / 2, count - count / 2);
+            return;
+        }
+        logError(QCoreApplication::translate("Interceptor", "IP blacklist: WinDivert rejected the filter (error %1): %2")
+                     .arg(err).arg(QString::fromLatin1(filter)));
+    };
+    for (qsizetype i = 0; i < clauses.size(); i += kChunk)
+        open(i, qMin<qsizetype>(kChunk, clauses.size() - i));
+}
+
+void WinDivertInterceptor::setBlacklist(const QList<IpBlockRange> &ranges)
+{
+    {
+        QMutexLocker lock(&m_rulesMutex);
+        m_blacklist = ranges;
+    }
+    if (!m_running)
+        return;
+    // Open the new handles before closing the old ones, so no gap lets listed
+    // traffic through while the list is swapped.
+    std::vector<HANDLE> old;
+    old.swap(m_dropHandles);
+    openDropHandles();
+    const WinDivertApi *api = WinDivertApi::instance();
+    for (HANDLE h : old)
+        api->close(h);
 }
 
 void WinDivertInterceptor::setRules(RuleEnginePtr rules)

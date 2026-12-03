@@ -498,6 +498,54 @@ bool NetFilterInterceptor::installRules(QString *error)
         return st == NF_STATUS_SUCCESS;
     };
 
+    // 0. The IP blacklist: traffic to or from these ranges is dropped here, ahead
+    // of everything else (our own connections included), in the direction each
+    // entry asks for. A range becomes the CIDR blocks the driver matches with a
+    // remote address and mask. A rule the driver refuses is logged and skipped,
+    // so a bad entry never stops proxification as a whole.
+    QList<IpBlockRange> blacklist;
+    {
+        QMutexLocker lock(&m_rulesMutex);
+        blacklist = m_blacklist;
+    }
+    const auto fill = [](unsigned char *addr, unsigned char *mask, const quint8 *bytes, int n, int prefix) {
+        for (int i = 0; i < n; ++i) {
+            addr[i] = bytes[i];
+            const int bits = qBound(0, prefix - i * 8, 8);
+            mask[i] = bits == 0 ? 0 : quint8(0xFF << (8 - bits));
+        }
+    };
+    bool blacklistFailed = false;
+    for (const IpBlockRange &r : blacklist) {
+        if (blacklistFailed)
+            break;
+        const unsigned char dir = r.direction == BlockDirection::Outbound  ? NF_D_OUT
+                                  : r.direction == BlockDirection::Inbound ? NF_D_IN
+                                                                           : NF_D_BOTH;
+        for (const auto &cidr : ipblock::toCidrs(r.first, r.last)) {
+            memset(&rule, 0, sizeof(rule));
+            rule.direction = dir;
+            rule.filteringFlag = NF_BLOCK;
+            if (cidr.first.protocol() == QAbstractSocket::IPv4Protocol) {
+                const quint32 v = cidr.first.toIPv4Address();
+                const quint8 bytes[4] = {quint8(v >> 24), quint8(v >> 16), quint8(v >> 8), quint8(v)};
+                rule.ip_family = AF_INET;
+                fill(rule.remoteIpAddress, rule.remoteIpAddressMask, bytes, 4, cidr.second);
+            } else {
+                const Q_IPV6ADDR v = cidr.first.toIPv6Address();
+                rule.ip_family = AF_INET6;
+                fill(rule.remoteIpAddress, rule.remoteIpAddressMask, v.c, 16, cidr.second);
+            }
+            const NF_STATUS st = m_api->addRule(&rule, FALSE);
+            if (st != NF_STATUS_SUCCESS) {
+                logError(QCoreApplication::translate("Interceptor", "IP blacklist: cannot add driver rule for %1/%2: %3")
+                             .arg(cidr.first.toString()).arg(cidr.second).arg(nfStatusString(st)));
+                blacklistFailed = true;
+                break;
+            }
+        }
+    }
+
     // 1. Our own traffic (relay upstream connections, resolver) is never touched.
     memset(&rule, 0, sizeof(rule));
     rule.processId = m_selfPid;
@@ -656,6 +704,21 @@ void NetFilterInterceptor::setRules(RuleEnginePtr rules)
             QMutexLocker lock(&m_udpMutex);
             m_udpSocks.clear();
         }
+    }
+}
+
+void NetFilterInterceptor::setBlacklist(const QList<IpBlockRange> &ranges)
+{
+    {
+        QMutexLocker lock(&m_rulesMutex);
+        m_blacklist = ranges;
+    }
+    // The blacklist lives in the driver's rule table: rebuild it.
+    if (m_running && m_api) {
+        m_api->deleteRules();
+        QString error;
+        if (!installRules(&error))
+            logError(QCoreApplication::translate("Interceptor", "Cannot update the driver rules: %1").arg(error));
     }
 }
 

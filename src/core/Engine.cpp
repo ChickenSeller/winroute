@@ -61,6 +61,7 @@ bool Engine::setBackend(const QString &key, QString *error)
     m_interceptor = makeInterceptor(&wanted);
     m_backendKey = wanted;
     m_interceptor->setRules(m_rules);
+    m_interceptor->setBlacklist(m_blacklist);
     util::appSettings().setValue("backend/active", m_backendKey);
     return true;
 }
@@ -130,6 +131,12 @@ void Engine::setProfile(const Profile &profile)
     m_relay->setRules(m_rules);
     m_interceptor->setRules(m_rules);
     m_gateway->setRules(m_rules);
+}
+
+void Engine::applyBlacklist(const IpBlacklist &blacklist)
+{
+    m_blacklist = blacklist.activeRanges();
+    m_interceptor->setBlacklist(m_blacklist);
 }
 
 bool Engine::applyGatewayConfig(const ProxyGateway::Config &config, QString *error)

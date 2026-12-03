@@ -9,6 +9,7 @@
 #include "NameResolutionDialog.h"
 #include "ProxyCheckerDialog.h"
 #include "ProxyGatewayDialog.h"
+#include "IpBlacklistDialog.h"
 #include "ProxyServersDialog.h"
 #include "core/ProxyGateway.h"
 #include "RulesDialog.h"
@@ -112,6 +113,15 @@ MainWindow::MainWindow(Engine *engine, QWidget *parent)
     QString gwError;
     if (!m_engine->applyGatewayConfig(ProxyGateway::loadConfig(), &gwError))
         logError(tr("Proxy gateway: %1").arg(gwError));
+
+    // The IP blacklist, from WinRoute.ini: handed to the backend before it
+    // starts, so the driver installs it with the rest of its rules.
+    {
+        const IpBlacklist blacklist = IpBlacklist::load();
+        m_engine->applyBlacklist(blacklist);
+        if (blacklist.enabled)
+            logBlacklistState(blacklist);
+    }
 
     m_dnsProbe = new DnsClient(this);
     m_dnsProbe->bind(0);
@@ -450,11 +460,16 @@ void MainWindow::createToolBar()
     connect(dns, &QAction::triggered, this, &MainWindow::showNameResolution);
     connect(checker, &QAction::triggered, this, &MainWindow::showProxyChecker);
     connect(proxyServer, &QAction::triggered, this, &MainWindow::showProxyServerSettings);
+    auto *blacklist = new QAction(icons::ipBlacklist(), tr("IP Blacklist"), this);
+    blacklist->setToolTip(tr("Block all traffic to and from chosen IP addresses and ranges, inbound and outbound, in the network driver."));
+    blacklist->setStatusTip(tr("Block traffic to and from chosen addresses"));
+    connect(blacklist, &QAction::triggered, this, &MainWindow::showIpBlacklist);
     m_toolBar->addAction(proxyServers);
     m_toolBar->addAction(rules);
     m_toolBar->addAction(dns);
     m_toolBar->addSeparator();
     m_toolBar->addAction(proxyServer);
+    m_toolBar->addAction(blacklist);
     m_toolBar->addSeparator();
     m_toolBar->addAction(m_actDisconnect);
     m_toolBar->addAction(m_actEndProcess);
@@ -1141,6 +1156,29 @@ void MainWindow::showProxyServerSettings()
         logError(tr("Proxy gateway: %1").arg(error));
     if (m_captureTab)
         m_captureTab->setGatewayRunning(m_engine->gateway()->running());
+}
+
+void MainWindow::showIpBlacklist()
+{
+    IpBlacklistDialog dlg(IpBlacklist::load(), this);
+    if (dlg.exec() != QDialog::Accepted)
+        return;
+    const IpBlacklist blacklist = dlg.blacklist();
+    blacklist.save();
+    m_engine->applyBlacklist(blacklist);
+    logBlacklistState(blacklist);
+}
+
+void MainWindow::logBlacklistState(const IpBlacklist &blacklist)
+{
+    if (!blacklist.enabled) {
+        logNormal(tr("IP blacklist: off"));
+        return;
+    }
+    const int active = m_engine->blacklistRangeCount();
+    logNormal(tr("IP blacklist: on, %1 entries blocked in the driver").arg(active));
+    if (!m_engine->isRunning())
+        logNormal(tr("IP blacklist: takes effect when interception starts"));
 }
 
 void MainWindow::showAbout()
