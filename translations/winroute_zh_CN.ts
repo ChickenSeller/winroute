@@ -1182,8 +1182,8 @@ Inbound: traffic started from outside (connections to this computer, datagrams i
       <translation>%1 - %2 匹配 IP 黑名单规则 %3：已阻断入站 %4</translation>
     </message>
     <message>
-      <source> (%1 more since the last report)</source>
-      <translation>（距上次记录又有 %1 次）</translation>
+      <source> (%1 more identical blocks since the previous line, not logged separately)</source>
+      <translation>（与上一条记录之间另有 %1 次相同拦截未单独记录）</translation>
     </message>
     <message>
       <source>cannot start a filtering transaction (error %1)</source>

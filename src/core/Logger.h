@@ -16,6 +16,11 @@ public:
 
     void setFileLevel(int level);   // -1 disables the log file
     int fileLevel() const { return m_fileLevel; }
+    // The level the log view shows (the UI keeps it in step).
+    void setViewLevel(int level);
+    // The most detailed level anyone keeps: the view's or the file's. Code that
+    // condenses repeated lines logs every one at Verbose or above.
+    int detailLevel() const;
     QString filePath() const;
 
 signals:
@@ -23,9 +28,10 @@ signals:
 
 private:
     Logger() = default;
-    QMutex m_mutex;
+    mutable QMutex m_mutex;
     QFile m_file;
     int m_fileLevel = -1;
+    int m_viewLevel = 1;
 };
 
 inline void logError(const QString &s) { Logger::instance().log(LogLevel::Error, s); }

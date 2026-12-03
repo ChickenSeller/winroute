@@ -165,14 +165,15 @@ void IpBlocker::handleNetEvent(const void *event0)
 
     // One line per program, remote address, protocol and direction at most
     // every kLogIntervalMs; the port is left out, as a scan or a retrying
-    // client varies it.
+    // client varies it. At the Verbose and Debug levels every drop is logged.
+    const bool everyDrop = Logger::instance().detailLevel() >= int(LogLevel::Verbose);
     const QString key = info.rule + u'|' + QString::number(info.outbound) + u'|' + app + u'|' + protocol + u'|'
                         + remote.toString();
     const qint64 now = QDateTime::currentMSecsSinceEpoch();
     if (m_throttle.size() > 4096)
         m_throttle.clear();
     Throttle &t = m_throttle[key];
-    if (t.lastLogged && now - t.lastLogged < kLogIntervalMs) {
+    if (!everyDrop && t.lastLogged && now - t.lastLogged < kLogIntervalMs) {
         ++t.suppressed;
         return;
     }
@@ -186,7 +187,8 @@ void IpBlocker::handleNetEvent(const void *event0)
                        : QCoreApplication::translate("IpBlocker", "%1 - %2 matching IP blacklist rule %3 : blocked inbound %4");
     line = line.arg(app, endpoint, info.rule, protocol);
     if (suppressed > 0)
-        line += QCoreApplication::translate("IpBlocker", " (%1 more since the last report)").arg(suppressed);
+        line += QCoreApplication::translate("IpBlocker", " (%1 more identical blocks since the previous line, not logged separately)")
+                    .arg(suppressed);
     logNormal(line);
 }
 

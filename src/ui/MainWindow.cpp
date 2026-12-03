@@ -1475,6 +1475,7 @@ void MainWindow::onLogEntry(int level, const QString &line)
 void MainWindow::setLogLevel(int level)
 {
     m_logLevel = level;
+    Logger::instance().setViewLevel(level);
     for (QAction *a : m_logLevelGroup->actions())
         a->setChecked(a->data().toInt() == level);
     util::appSettings().setValue("log/level", level);

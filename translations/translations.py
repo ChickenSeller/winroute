@@ -1206,7 +1206,8 @@ T = {
     "cannot commit the filters (error %1)": ("无法提交过滤器（错误 %1）", "フィルターを確定できません（エラー %1）"),
     "%1 - %2 matching IP blacklist rule %3 : blocked outbound %4": ("%1 - %2 匹配 IP 黑名单规则 %3：已阻断出站 %4", "%1 - %2 が IP ブラックリストのルール %3 に一致：送信 %4 を遮断"),
     "%1 - %2 matching IP blacklist rule %3 : blocked inbound %4": ("%1 - %2 匹配 IP 黑名单规则 %3：已阻断入站 %4", "%1 - %2 が IP ブラックリストのルール %3 に一致：受信 %4 を遮断"),
-    " (%1 more since the last report)": ("（距上次记录又有 %1 次）", "（前回の記録以降さらに %1 回）"),
+    " (%1 more identical blocks since the previous line, not logged separately)":
+        ("（与上一条记录之间另有 %1 次相同拦截未单独记录）", "（前回の記録との間に、個別に記録していない同じ遮断がさらに %1 回）"),
     "(system)": ("（系统）", "（システム）"),
     "IP blacklist: blocked traffic is not logged, as Windows' network event collection is off (\"netsh wfp set options netevents=on\" turns it on)":
         ("IP 黑名单：Windows 的网络事件收集已关闭，无法记录拦截情况（可用 \"netsh wfp set options netevents=on\" 开启）",

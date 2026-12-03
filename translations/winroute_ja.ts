@@ -1182,8 +1182,8 @@ Inbound: traffic started from outside (connections to this computer, datagrams i
       <translation>%1 - %2 が IP ブラックリストのルール %3 に一致：受信 %4 を遮断</translation>
     </message>
     <message>
-      <source> (%1 more since the last report)</source>
-      <translation>（前回の記録以降さらに %1 回）</translation>
+      <source> (%1 more identical blocks since the previous line, not logged separately)</source>
+      <translation>（前回の記録との間に、個別に記録していない同じ遮断がさらに %1 回）</translation>
     </message>
     <message>
       <source>cannot start a filtering transaction (error %1)</source>

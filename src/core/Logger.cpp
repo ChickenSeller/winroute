@@ -31,6 +31,18 @@ void Logger::setFileLevel(int level)
     }
 }
 
+void Logger::setViewLevel(int level)
+{
+    QMutexLocker lock(&m_mutex);
+    m_viewLevel = level;
+}
+
+int Logger::detailLevel() const
+{
+    QMutexLocker lock(&m_mutex);
+    return qMax(m_viewLevel, m_fileLevel);
+}
+
 void Logger::log(LogLevel level, const QString &text)
 {
     const QString line = QString("[%1] %2").arg(QDateTime::currentDateTime().toString("MM.dd HH:mm:ss"), text);
