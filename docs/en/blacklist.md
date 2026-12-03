@@ -56,11 +56,24 @@ A connection forwarded through a proxy goes, as far as this computer can see, to
 
 With **Resolve hostnames through proxy**, however, the proxy resolves the name and this computer never learns the real address, so such connections are not subject to the blacklist. Names resolved on this computer are.
 
+## Log
+
+Traffic blocked by the blacklist is logged, with the program that sent or would receive it, the remote address and port, the matching rule, the direction and the protocol:
+
+```
+chrome.exe - 203.0.113.7:443 matching IP blacklist rule Scanners : blocked outbound TCP
+(system) - 198.51.100.9:52011 matching IP blacklist rule Scanners : blocked inbound TCP
+```
+
+Blocks between the same program and remote address, with the same protocol and direction, are logged once per 10 seconds; the others in between are counted at the end of the next line, so a program that keeps retrying does not flood the log. Connections refused by WinRoute's relay or proxy gateway are logged as `is blocked by the IP blacklist`.
+
+These records come from Windows' network events. If the system has network event collection turned off (it is on by default), the log says so once and blocks are not logged, though the blacklist still works; WinRoute does not change that system setting itself, and `netsh wfp set options netevents=on` turns it on.
+
 ## Notes
 
 - The blacklist is independent of Windows Firewall: turning Windows Firewall off does not affect it. It relies on Windows' **Base Filtering Engine (BFE)** service; if that service is disabled, the blacklist cannot be turned on and the log reports the error.
 - The blacklist is in force only while WinRoute runs. When WinRoute exits (crashes included), Windows removes all its filters, and nothing is left behind.
 - Do not list the default gateway, the DNS servers or an upstream proxy, or this computer's own network access suffers.
-- When the blacklist is turned on or changed, the log shows how many address ranges are in force; blocked connections are refused by the system and not logged one by one.
+- When the blacklist is turned on or changed, the log shows how many address ranges are in force.
 
 Like the proxy gateway, the blacklist is kept in `WinRoute.ini` in the program folder. It is not part of a [profile](./profiles), so switching or importing profiles leaves it unchanged.
