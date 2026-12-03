@@ -536,37 +536,39 @@ static void testIpBlacklist()
     CHECK(!ipblock::parsePort("9000-8000", &p));
     CHECK(!ipblock::parsePort("http", &p));
 
-    // Entries: address[:port[:protocol]], IPv6 in brackets when a port or a
-    // protocol follows.
+    // Records: addresses[:ports[:protocol]], lists separated by ",", white
+    // space ignored, the addresses in brackets when IPv6 and ports follow.
     IpFilterEntry e;
-    CHECK(ipblock::parseEntry("1.2.3.4", &e) && e.address.first == QHostAddress("1.2.3.4") && !e.hasPorts()
-          && e.protocol == IpProtocol::Any);
-    CHECK(ipblock::parseEntry("1.2.3.4:443", &e) && e.ports == PortRange(443, 443) && e.protocol == IpProtocol::Any);
-    CHECK(ipblock::parseEntry("1.2.3.4:443:tcp", &e) && e.ports == PortRange(443, 443) && e.protocol == IpProtocol::Tcp);
-    CHECK(ipblock::parseEntry("10.0.0.0/8:8000-9000:UDP", &e) && e.address.second == QHostAddress("10.255.255.255")
-          && e.ports == PortRange(8000, 9000) && e.protocol == IpProtocol::Udp);
-    CHECK(ipblock::parseEntry("1.2.3.4-1.2.3.9:53:all", &e) && e.address.second == QHostAddress("1.2.3.9")
+    CHECK(ipblock::parseEntry("1.2.3.4", &e) && e.addresses.size() == 1 && !e.hasPorts() && e.protocol == IpProtocol::Any);
+    CHECK(ipblock::parseEntry("1.2.3.4:443", &e) && e.ports == (QList<PortRange>{{443, 443}}) && e.protocol == IpProtocol::Any);
+    CHECK(ipblock::parseEntry("1.2.3.4, 5.6.7.0/24 : 80, 443, 8000-9000 : TCP", &e) && e.addresses.size() == 2
+          && e.addresses[1].second == QHostAddress("5.6.7.255")
+          && e.ports == (QList<PortRange>{{80, 80}, {443, 443}, {8000, 9000}}) && e.protocol == IpProtocol::Tcp);
+    CHECK(ipblock::parseEntry("10.0.0.0/8:53:udp", &e) && e.protocol == IpProtocol::Udp);
+    CHECK(ipblock::parseEntry("1.2.3.4-1.2.3.9:53:all", &e) && e.addresses[0].second == QHostAddress("1.2.3.9")
           && e.protocol == IpProtocol::Any);
     CHECK(ipblock::parseEntry("1.2.3.4::tcp", &e) && !e.hasPorts() && e.protocol == IpProtocol::Tcp);
     CHECK(ipblock::parseEntry("1.2.3.4:*:udp", &e) && !e.hasPorts() && e.protocol == IpProtocol::Udp);
-    CHECK(ipblock::parseEntry("2001:db8::1", &e) && e.address.first == QHostAddress("2001:db8::1") && !e.hasPorts());
-    CHECK(ipblock::parseEntry("2001:db8::/32", &e) && e.address.second == QHostAddress("2001:db8:ffff:ffff:ffff:ffff:ffff:ffff"));
-    CHECK(ipblock::parseEntry("[2001:db8::1]:443:tcp", &e) && e.address.first == QHostAddress("2001:db8::1")
-          && e.ports == PortRange(443, 443) && e.protocol == IpProtocol::Tcp);
-    CHECK(ipblock::parseEntry("[2001:db8::/32]", &e) && !e.hasPorts());
+    CHECK(ipblock::parseEntry("2001:db8::1, 2001:db8::/48", &e) && e.addresses.size() == 2 && !e.hasPorts());
+    CHECK(ipblock::parseEntry("1.2.3.4, 2001:db8::1", &e) && e.addresses.size() == 2);   // mixed, no port
+    CHECK(ipblock::parseEntry("[2001:db8::1, 1.2.3.4]:443,8443:tcp", &e) && e.addresses.size() == 2
+          && e.ports.size() == 2 && e.protocol == IpProtocol::Tcp);
     CHECK(!ipblock::parseEntry("1.2.3.4:70000", &e));
     CHECK(!ipblock::parseEntry("1.2.3.4:443:icmp", &e));
     CHECK(!ipblock::parseEntry("1.2.3.4:443:tcp:x", &e));
+    CHECK(!ipblock::parseEntry("1.2.3.4,:80", &e));
+    CHECK(!ipblock::parseEntry("1.2.3.4:80,:tcp", &e));
+    CHECK(!ipblock::parseEntry("2001:db8::1:443:tcp", &e));   // IPv6 with ports needs brackets
     CHECK(!ipblock::parseEntry("[2001:db8::1]443", &e));
     CHECK(!ipblock::parseEntry("[2001:db8::1", &e));
     CHECK(!ipblock::parseEntry("host.example:443", &e));
 
-    // Lists: ; , spaces and new lines separate items, # starts a comment, and
-    // a range may have spaces around its dash.
-    const QStringList items = ipblock::splitList("1.2.3.4:443:tcp; 10.0.0.0/8,5.6.7.1 - 5.6.7.9\n"
-                                                 "[2001:db8::1]:53   # a comment; 9.9.9.9 is not an item\n\n198.51.100.7");
-    CHECK(items == (QStringList{"1.2.3.4:443:tcp", "10.0.0.0/8", "5.6.7.1-5.6.7.9", "[2001:db8::1]:53", "198.51.100.7"}));
-    CHECK(ipblock::joinList(items) == "1.2.3.4:443:tcp; 10.0.0.0/8; 5.6.7.1-5.6.7.9; [2001:db8::1]:53; 198.51.100.7");
+    // A rule's text: records separated by ";" or new lines, "#" comments,
+    // white space removed.
+    const QStringList records = ipblock::splitList("1.2.3.4, 5.6.7.8 : 80 ; 10.0.0.0/8\n"
+                                                   "[2001:db8::1]:53   # a comment; 9.9.9.9 is not a record\n\n;");
+    CHECK(records == (QStringList{"1.2.3.4,5.6.7.8:80", "10.0.0.0/8", "[2001:db8::1]:53"}));
+    CHECK(ipblock::joinList(records) == "1.2.3.4,5.6.7.8:80; 10.0.0.0/8; [2001:db8::1]:53");
     CHECK(ipblock::splitList("  # only a comment  ").isEmpty());
 
     CHECK(ipblock::contains(QHostAddress("10.0.0.0"), QHostAddress("10.255.255.255"), QHostAddress("10.1.2.3")));
@@ -592,14 +594,15 @@ static void testIpBlacklist()
     off.addresses = "8.8.8.8";
     off.enabled = false;
     mixed.name = "Mixed";
-    mixed.addresses = "not-an-address; [2001:db8::/32]:80; 2001:db8::/32:8000-9000";   // the last needs brackets
+    mixed.addresses = "not-an-address; [2001:db8::/32]:80,8080; 2001:db8::/32:8000-9000";   // the last needs brackets
     bl.rules << scanners << off << mixed;
     CHECK(bl.activeRules().isEmpty());
     bl.enabled = true;
     const QList<IpFilterRule> active = bl.activeRules();
     CHECK(active.size() == 2);
     CHECK(active[0].name == "Scanners" && active[0].entries.size() == 3 && active[0].direction == BlockDirection::Inbound);
-    CHECK(active[1].name == "Mixed" && active[1].entries.size() == 1 && active[1].entries[0].ports == PortRange(80, 80));
+    CHECK(active[1].name == "Mixed" && active[1].entries.size() == 1
+          && active[1].entries[0].ports == (QList<PortRange>{{80, 80}, {8080, 8080}}));
 
     // Matching: the first rule that matches decides; no rule means allowed.
     {
@@ -630,7 +633,7 @@ static void testIpBlacklist()
         // Ports and protocols narrow an entry; an allow for one port of a block.
         allow.direction = BlockDirection::Both;
         allow.addresses = "203.0.113.9:22:tcp";
-        web.addresses = "203.0.113.0/24:443:tcp; 203.0.113.0/24:8000-9000; 203.0.113.53:53";
+        web.addresses = "203.0.113.0/24:443:tcp\n203.0.113.0/24:8000-9000; 203.0.113.53, 203.0.113.54:53";
         block.addresses = "203.0.113.9";
         ab.rules = {allow, web, block};
         r = ab.activeRules();
@@ -641,6 +644,7 @@ static void testIpBlacklist()
         CHECK(ipblock::blocks(r, QHostAddress("203.0.113.1"), 8500, IpProtocol::Udp, true));   // a port, both protocols
         CHECK(!ipblock::blocks(r, QHostAddress("203.0.113.1"), 22, IpProtocol::Tcp, true));
         CHECK(ipblock::blocks(r, QHostAddress("203.0.113.53"), 53, IpProtocol::Udp, true));
+        CHECK(ipblock::blocks(r, QHostAddress("203.0.113.54"), 53, IpProtocol::Tcp, true));    // a listed address
         CHECK(!ipblock::blocks(r, QHostAddress("203.0.113.53"), 0, IpProtocol::Any, true));    // a port: no ICMP
         CHECK(ipblock::blocks(r, QHostAddress("203.0.113.9"), 0, IpProtocol::Any, true));      // the plain block
     }

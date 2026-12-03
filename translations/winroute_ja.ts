@@ -1061,16 +1061,16 @@ Continue?</source>
       <translation>受信と送信</translation>
     </message>
     <message>
+      <source>Rules are matched from the top and the first match decides: Block refuses the traffic, Allow lets it through. Unmatched traffic is allowed. Rules match the remote address and are enforced by Windows' own filtering platform for all traffic, WinRoute's included, whichever capture driver is in use.</source>
+      <translation>ルールは上から順に照合し、最初に一致したルールで決まります。ブロックは拒否、許可は通過です。どのルールにも一致しない通信は許可されます。ルールは相手側のアドレスに一致し、Windows 自身のフィルタリングプラットフォームが WinRoute 自身を含むすべての通信に適用します。キャプチャドライバーには依存しません。</translation>
+    </message>
+    <message>
       <source>Name</source>
       <translation>名前</translation>
     </message>
     <message>
       <source>Addresses</source>
       <translation>アドレス</translation>
-    </message>
-    <message>
-      <source>%1 item(s)</source>
-      <translation>%1 件</translation>
     </message>
     <message>
       <source>Ignored, not valid: %1</source>
@@ -1087,6 +1087,10 @@ Continue?</source>
     <message>
       <source>Name:</source>
       <translation>名前：</translation>
+    </message>
+    <message>
+      <source>One record per line, or separated by ";": addresses[:ports[:protocol]], with several addresses or ports separated by ",". Address: IP, CIDR block or range. Port: port or range. Protocol: tcp, udp or all. Omitted parts mean all; IPv6 with ports goes in brackets. "#" starts a comment.</source>
+      <translation>1 行に 1 レコード、または ";" で区切ります。形式は アドレス[:ポート[:プロトコル]] で、複数のアドレスやポートは "," で区切ります。アドレス：IP、CIDR ブロック、範囲。ポート：ポートまたは範囲。プロトコル：tcp、udp、all。省略した部分はすべてを意味します。ポートを続ける IPv6 は角かっこで囲みます。"#" 以降はコメントです。</translation>
     </message>
     <message>
       <source>Outbound: traffic this computer starts (connections it opens, datagrams it sends).
@@ -1123,10 +1127,6 @@ Inbound: traffic started from outside (connections to this computer, datagrams i
       <translation>IP フィルターを有効にする(&amp;F)</translation>
     </message>
     <message>
-      <source>Rules are matched from the top, and the first rule that matches decides: Block refuses the traffic, Allow lets it through, exempting it from the Block rules below. Traffic no rule matches is allowed. A rule lists any number of addresses, CIDR blocks (10.0.0.0/8) and ranges (1.2.3.4-1.2.3.200), IPv4 or IPv6, each optionally narrowed to a port and a protocol, and matches the remote end of the traffic. Windows' own filtering platform enforces them, whichever capture driver is in use, WinRoute's own connections and the proxy gateway included.</source>
-      <translation>ルールは上から順に照合し、最初に一致したルールで決まります。ブロックは通信を拒否し、許可は通信を通して、その下のブロックルールの対象外にします。どのルールにも一致しない通信は許可されます。ルールには任意の数のアドレス、CIDR ブロック（10.0.0.0/8）、アドレス範囲（1.2.3.4-1.2.3.200）を IPv4・IPv6 で指定でき、各項目をポートとプロトコルで絞り込めます。通信の相手側に一致します。どのキャプチャドライバーを使っていても Windows 自身のフィルタリングプラットフォームが適用し、WinRoute 自身の接続やプロキシゲートウェイも例外ではありません。</translation>
-    </message>
-    <message>
       <source>Action</source>
       <translation>アクション</translation>
     </message>
@@ -1155,16 +1155,38 @@ Inbound: traffic started from outside (connections to this computer, datagrams i
       <translation>下へ移動</translation>
     </message>
     <message>
+      <source>%1 record(s)</source>
+      <translation>%1 件のレコード</translation>
+    </message>
+    <message>
       <source>IP Filter Rule</source>
       <translation>IP フィルターのルール</translation>
+    </message>
+    <message>
+      <source>Format: address[, address...][:port[, port...][:protocol]]
+  address: IP | IP/prefix | IP-IP    port: N | N-M    protocol: tcp | udp | all
+  one record per line or separated by ";"; IPv6 with ports: [address, ...]:port
+Examples:</source>
+      <translation>形式：アドレス[, アドレス...][:ポート[, ポート...][:プロトコル]]
+  アドレス：IP | IP/プレフィックス | IP-IP    ポート：N | N-M    プロトコル：tcp | udp | all
+  1 行に 1 レコード、または ";" で区切る。ポート付きの IPv6：[アドレス, ...]:ポート
+例：</translation>
     </message>
     <message>
       <source>Addresses:</source>
       <translation>アドレス：</translation>
     </message>
     <message>
-      <source>Any number of entries, separated by semicolons, commas, spaces or new lines. An entry is an address, CIDR block or range, optionally followed by :port or :port range and :tcp, :udp or :all, such as 10.0.0.0/8:443:tcp; leaving them out means every port and protocol. Put IPv6 in brackets before a port: [2001:db8::1]:443. Text after # on a line is a comment.</source>
-      <translation>任意の数の項目を、セミコロン、カンマ、空白、改行で区切って入力します。項目はアドレス、CIDR ブロック、アドレス範囲で、後ろに :ポート または :ポート範囲 と :tcp、:udp、:all を続けられます（例：10.0.0.0/8:443:tcp）。省略するとすべてのポートとプロトコルです。IPv6 の後にポートを書くときは角かっこで囲みます：[2001:db8::1]:443。行の # 以降はコメントです。</translation>
+      <source>These records are not valid:
+
+%1</source>
+      <translation>次のレコードは無効です：
+
+%1</translation>
+    </message>
+    <message>
+      <source>Please enter at least one record.</source>
+      <translation>少なくとも 1 件のレコードを入力してください。</translation>
     </message>
     <message>
       <source>Block refuses the traffic. Allow lets it through, exempting it from the Block rules below.</source>
@@ -1173,18 +1195,6 @@ Inbound: traffic started from outside (connections to this computer, datagrams i
     <message>
       <source>Action:</source>
       <translation>アクション：</translation>
-    </message>
-    <message>
-      <source>These are not valid entries:
-
-%1</source>
-      <translation>次は有効な項目ではありません：
-
-%1</translation>
-    </message>
-    <message>
-      <source>Please enter at least one entry, such as an address.</source>
-      <translation>少なくとも 1 つの項目（アドレスなど）を入力してください。</translation>
     </message>
   </context>
   <context>
@@ -1648,6 +1658,14 @@ Inbound: traffic started from outside (connections to this computer, datagrams i
       <translation>他のマシンがこのマシン経由でネットワークにアクセスできるようにします</translation>
     </message>
     <message>
+      <source>Block or allow traffic by IP address, port and protocol, whichever capture driver is in use.</source>
+      <translation>IP アドレス、ポート、プロトコルで通信をブロックまたは許可します。キャプチャドライバーには依存しません。</translation>
+    </message>
+    <message>
+      <source>Block or allow traffic by address, port and protocol</source>
+      <translation>アドレス、ポート、プロトコルで通信をブロックまたは許可します</translation>
+    </message>
+    <message>
       <source>Connections</source>
       <translation>接続</translation>
     </message>
@@ -2022,14 +2040,6 @@ Hint: WinRoute automatically loads the most recently used profile on start.</sou
     <message>
       <source>IP Filter</source>
       <translation>IP フィルター</translation>
-    </message>
-    <message>
-      <source>Block or allow traffic with chosen IP addresses and ranges, inbound and outbound, whichever capture driver is in use.</source>
-      <translation>指定した IP アドレスや範囲との受信・送信の通信を、どのキャプチャドライバーを使っていてもブロックまたは許可します。</translation>
-    </message>
-    <message>
-      <source>Block or allow traffic with chosen addresses</source>
-      <translation>指定したアドレスとの通信をブロックまたは許可します</translation>
     </message>
     <message>
       <source>The driver is not signed, or its signature could not be read.</source>

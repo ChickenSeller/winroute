@@ -349,34 +349,46 @@ QIcon proxyService()
     });
 }
 
-QIcon ipBlacklist()
+QIcon ipFilter()
 {
     return render([](QPainter &p, double s) {
-        // A shield (this computer's boundary)...
+        // A shield (this computer's boundary), its left half green with a
+        // check (Allow) and its right half red with a cross (Block).
         QPainterPath shield;
-        shield.moveTo(s * 0.42, s * 0.05);
-        shield.cubicTo(s * 0.30, s * 0.13, s * 0.18, s * 0.15, s * 0.07, s * 0.15);
-        shield.lineTo(s * 0.07, s * 0.45);
-        shield.cubicTo(s * 0.07, s * 0.69, s * 0.23, s * 0.86, s * 0.42, s * 0.95);
-        shield.cubicTo(s * 0.61, s * 0.86, s * 0.77, s * 0.69, s * 0.77, s * 0.45);
-        shield.lineTo(s * 0.77, s * 0.15);
-        shield.cubicTo(s * 0.66, s * 0.15, s * 0.54, s * 0.13, s * 0.42, s * 0.05);
-        QLinearGradient g(0, 0, 0, s);
-        g.setColorAt(0, QColor(120, 160, 210));
-        g.setColorAt(1, QColor(40, 80, 140));
-        p.setPen(QPen(QColor(30, 60, 110), qMax(1.0, s / 26)));
-        p.setBrush(g);
-        p.drawPath(shield);
-        // ...with a "no entry" sign over its corner.
-        const QPointF c(s * 0.71, s * 0.71);
-        const double r = s * 0.25;
-        p.setPen(Qt::NoPen);
-        p.setBrush(Qt::white);
-        p.drawEllipse(c, r, r);
-        p.setPen(QPen(QColor(210, 50, 45), s * 0.075));
+        shield.moveTo(s * 0.50, s * 0.04);
+        shield.cubicTo(s * 0.36, s * 0.13, s * 0.22, s * 0.15, s * 0.08, s * 0.15);
+        shield.lineTo(s * 0.08, s * 0.46);
+        shield.cubicTo(s * 0.08, s * 0.71, s * 0.27, s * 0.88, s * 0.50, s * 0.97);
+        shield.cubicTo(s * 0.73, s * 0.88, s * 0.92, s * 0.71, s * 0.92, s * 0.46);
+        shield.lineTo(s * 0.92, s * 0.15);
+        shield.cubicTo(s * 0.78, s * 0.15, s * 0.64, s * 0.13, s * 0.50, s * 0.04);
+        p.save();
+        p.setClipPath(shield);
+        QLinearGradient green(0, 0, 0, s);
+        green.setColorAt(0, QColor(90, 190, 100));
+        green.setColorAt(1, QColor(35, 130, 55));
+        p.fillRect(QRectF(0, 0, s * 0.5, s), green);
+        QLinearGradient red(0, 0, 0, s);
+        red.setColorAt(0, QColor(235, 95, 85));
+        red.setColorAt(1, QColor(180, 40, 35));
+        p.fillRect(QRectF(s * 0.5, 0, s * 0.5, s), red);
+        p.restore();
+        p.setPen(QPen(QColor(60, 60, 70), qMax(1.0, s / 24)));
         p.setBrush(Qt::NoBrush);
-        p.drawEllipse(c, r * 0.78, r * 0.78);
-        p.drawLine(c + QPointF(-r * 0.55, r * 0.55), c + QPointF(r * 0.55, -r * 0.55));
+        p.drawPath(shield);
+        p.drawLine(QPointF(s * 0.5, s * 0.06), QPointF(s * 0.5, s * 0.95));
+
+        QPen mark(Qt::white, qMax(1.5, s * 0.085), Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin);
+        p.setPen(mark);
+        // The check on the green half...
+        QPainterPath check;
+        check.moveTo(s * 0.16, s * 0.47);
+        check.lineTo(s * 0.27, s * 0.59);
+        check.lineTo(s * 0.42, s * 0.36);
+        p.drawPath(check);
+        // ...and the cross on the red half.
+        p.drawLine(QPointF(s * 0.60, s * 0.36), QPointF(s * 0.80, s * 0.58));
+        p.drawLine(QPointF(s * 0.80, s * 0.36), QPointF(s * 0.60, s * 0.58));
     });
 }
 

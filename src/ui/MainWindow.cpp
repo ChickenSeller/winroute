@@ -459,9 +459,9 @@ void MainWindow::createToolBar()
     connect(dns, &QAction::triggered, this, &MainWindow::showNameResolution);
     connect(checker, &QAction::triggered, this, &MainWindow::showProxyChecker);
     connect(proxyServer, &QAction::triggered, this, &MainWindow::showProxyServerSettings);
-    auto *blacklist = new QAction(icons::ipBlacklist(), tr("IP Filter"), this);
-    blacklist->setToolTip(tr("Block or allow traffic with chosen IP addresses and ranges, inbound and outbound, whichever capture driver is in use."));
-    blacklist->setStatusTip(tr("Block or allow traffic with chosen addresses"));
+    auto *blacklist = new QAction(icons::ipFilter(), tr("IP Filter"), this);
+    blacklist->setToolTip(tr("Block or allow traffic by IP address, port and protocol, whichever capture driver is in use."));
+    blacklist->setStatusTip(tr("Block or allow traffic by address, port and protocol"));
     connect(blacklist, &QAction::triggered, this, &MainWindow::showIpBlacklist);
     m_toolBar->addAction(proxyServers);
     m_toolBar->addAction(rules);

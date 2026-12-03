@@ -1061,16 +1061,16 @@ Continue?</source>
       <translation>入站和出站</translation>
     </message>
     <message>
+      <source>Rules are matched from the top and the first match decides: Block refuses the traffic, Allow lets it through. Unmatched traffic is allowed. Rules match the remote address and are enforced by Windows' own filtering platform for all traffic, WinRoute's included, whichever capture driver is in use.</source>
+      <translation>规则从上到下匹配，由第一条匹配的规则决定：阻止即拒绝，放行即允许；不匹配任何规则的流量一律放行。规则匹配流量的远端地址，由 Windows 自带的过滤平台对全部流量（包括 WinRoute 自身）执行，与所用的拦截驱动无关。</translation>
+    </message>
+    <message>
       <source>Name</source>
       <translation>名称</translation>
     </message>
     <message>
       <source>Addresses</source>
       <translation>地址</translation>
-    </message>
-    <message>
-      <source>%1 item(s)</source>
-      <translation>%1 项</translation>
     </message>
     <message>
       <source>Ignored, not valid: %1</source>
@@ -1087,6 +1087,10 @@ Continue?</source>
     <message>
       <source>Name:</source>
       <translation>名称：</translation>
+    </message>
+    <message>
+      <source>One record per line, or separated by ";": addresses[:ports[:protocol]], with several addresses or ports separated by ",". Address: IP, CIDR block or range. Port: port or range. Protocol: tcp, udp or all. Omitted parts mean all; IPv6 with ports goes in brackets. "#" starts a comment.</source>
+      <translation>每行一条记录，或用 ";" 分隔，格式为 地址[:端口[:协议]]，多个地址或端口用 "," 分隔。地址：IP、CIDR 网段或范围；端口：端口或端口段；协议：tcp、udp 或 all。省略的部分表示全部；IPv6 后接端口时须加方括号。"#" 之后为注释。</translation>
     </message>
     <message>
       <source>Outbound: traffic this computer starts (connections it opens, datagrams it sends).
@@ -1123,10 +1127,6 @@ Inbound: traffic started from outside (connections to this computer, datagrams i
       <translation>启用 IP 黑白名单(&amp;F)</translation>
     </message>
     <message>
-      <source>Rules are matched from the top, and the first rule that matches decides: Block refuses the traffic, Allow lets it through, exempting it from the Block rules below. Traffic no rule matches is allowed. A rule lists any number of addresses, CIDR blocks (10.0.0.0/8) and ranges (1.2.3.4-1.2.3.200), IPv4 or IPv6, each optionally narrowed to a port and a protocol, and matches the remote end of the traffic. Windows' own filtering platform enforces them, whichever capture driver is in use, WinRoute's own connections and the proxy gateway included.</source>
-      <translation>规则从上到下匹配，由第一条匹配的规则决定：阻止即拒绝该流量，放行即允许通过，并使其不再受下方阻止规则的约束。不匹配任何规则的流量一律放行。每条规则可列出任意多个地址、CIDR 网段（10.0.0.0/8）和地址范围（1.2.3.4-1.2.3.200），支持 IPv4 和 IPv6，每项还可限定端口和协议，匹配的是流量的远端。规则由 Windows 自带的过滤平台执行，不论使用哪种拦截驱动，WinRoute 自身的连接和代理网关也不例外。</translation>
-    </message>
-    <message>
       <source>Action</source>
       <translation>操作</translation>
     </message>
@@ -1155,16 +1155,38 @@ Inbound: traffic started from outside (connections to this computer, datagrams i
       <translation>下移</translation>
     </message>
     <message>
+      <source>%1 record(s)</source>
+      <translation>%1 条记录</translation>
+    </message>
+    <message>
       <source>IP Filter Rule</source>
       <translation>IP 黑白名单规则</translation>
+    </message>
+    <message>
+      <source>Format: address[, address...][:port[, port...][:protocol]]
+  address: IP | IP/prefix | IP-IP    port: N | N-M    protocol: tcp | udp | all
+  one record per line or separated by ";"; IPv6 with ports: [address, ...]:port
+Examples:</source>
+      <translation>格式：地址[, 地址...][:端口[, 端口...][:协议]]
+  地址：IP | IP/前缀 | IP-IP    端口：N | N-M    协议：tcp | udp | all
+  每行一条记录，或用 ";" 分隔；IPv6 后接端口：[地址, ...]:端口
+示例：</translation>
     </message>
     <message>
       <source>Addresses:</source>
       <translation>地址：</translation>
     </message>
     <message>
-      <source>Any number of entries, separated by semicolons, commas, spaces or new lines. An entry is an address, CIDR block or range, optionally followed by :port or :port range and :tcp, :udp or :all, such as 10.0.0.0/8:443:tcp; leaving them out means every port and protocol. Put IPv6 in brackets before a port: [2001:db8::1]:443. Text after # on a line is a comment.</source>
-      <translation>任意多项，以分号、逗号、空格或换行分隔。每项为地址、CIDR 网段或地址范围，后面可接 :端口 或 :端口段，以及 :tcp、:udp 或 :all，如 10.0.0.0/8:443:tcp；不写则为所有端口和协议。IPv6 后接端口时须加方括号：[2001:db8::1]:443。一行中 # 之后的文字为注释。</translation>
+      <source>These records are not valid:
+
+%1</source>
+      <translation>以下记录无效：
+
+%1</translation>
+    </message>
+    <message>
+      <source>Please enter at least one record.</source>
+      <translation>请至少输入一条记录。</translation>
     </message>
     <message>
       <source>Block refuses the traffic. Allow lets it through, exempting it from the Block rules below.</source>
@@ -1173,18 +1195,6 @@ Inbound: traffic started from outside (connections to this computer, datagrams i
     <message>
       <source>Action:</source>
       <translation>操作：</translation>
-    </message>
-    <message>
-      <source>These are not valid entries:
-
-%1</source>
-      <translation>以下不是有效的项：
-
-%1</translation>
-    </message>
-    <message>
-      <source>Please enter at least one entry, such as an address.</source>
-      <translation>请至少输入一项，例如一个地址。</translation>
     </message>
   </context>
   <context>
@@ -1648,6 +1658,14 @@ Inbound: traffic started from outside (connections to this computer, datagrams i
       <translation>让其他机器通过本机访问网络</translation>
     </message>
     <message>
+      <source>Block or allow traffic by IP address, port and protocol, whichever capture driver is in use.</source>
+      <translation>按 IP 地址、端口和协议阻止或放行流量，与所用的拦截驱动无关。</translation>
+    </message>
+    <message>
+      <source>Block or allow traffic by address, port and protocol</source>
+      <translation>按地址、端口和协议阻止或放行流量</translation>
+    </message>
+    <message>
       <source>Connections</source>
       <translation>连接</translation>
     </message>
@@ -2022,14 +2040,6 @@ Hint: WinRoute automatically loads the most recently used profile on start.</sou
     <message>
       <source>IP Filter</source>
       <translation>IP 黑白名单</translation>
-    </message>
-    <message>
-      <source>Block or allow traffic with chosen IP addresses and ranges, inbound and outbound, whichever capture driver is in use.</source>
-      <translation>阻止或放行与指定 IP 地址和网段之间的入站、出站流量，不论使用哪种拦截驱动。</translation>
-    </message>
-    <message>
-      <source>Block or allow traffic with chosen addresses</source>
-      <translation>阻止或放行与指定地址之间的流量</translation>
     </message>
     <message>
       <source>The driver is not signed, or its signature could not be read.</source>

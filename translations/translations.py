@@ -1163,6 +1163,21 @@ T = {
     # ---- IP filter (black/white list) ----
     "IP Filter": ("IP 黑白名单", "IP フィルター"),
     "IP Filter Rule": ("IP 黑白名单规则", "IP フィルターのルール"),
+    "Block or allow traffic by IP address, port and protocol, whichever capture driver is in use.":
+        ("按 IP 地址、端口和协议阻止或放行流量，与所用的拦截驱动无关。", "IP アドレス、ポート、プロトコルで通信をブロックまたは許可します。キャプチャドライバーには依存しません。"),
+    "Block or allow traffic by address, port and protocol": ("按地址、端口和协议阻止或放行流量", "アドレス、ポート、プロトコルで通信をブロックまたは許可します"),
+    "Rules are matched from the top and the first match decides: Block refuses the traffic, Allow lets it through. Unmatched traffic is allowed. Rules match the remote address and are enforced by Windows' own filtering platform for all traffic, WinRoute's included, whichever capture driver is in use.":
+        ("规则从上到下匹配，由第一条匹配的规则决定：阻止即拒绝，放行即允许；不匹配任何规则的流量一律放行。规则匹配流量的远端地址，由 Windows 自带的过滤平台对全部流量（包括 WinRoute 自身）执行，与所用的拦截驱动无关。",
+         "ルールは上から順に照合し、最初に一致したルールで決まります。ブロックは拒否、許可は通過です。どのルールにも一致しない通信は許可されます。ルールは相手側のアドレスに一致し、Windows 自身のフィルタリングプラットフォームが WinRoute 自身を含むすべての通信に適用します。キャプチャドライバーには依存しません。"),
+    "One record per line, or separated by \";\": addresses[:ports[:protocol]], with several addresses or ports separated by \",\". Address: IP, CIDR block or range. Port: port or range. Protocol: tcp, udp or all. Omitted parts mean all; IPv6 with ports goes in brackets. \"#\" starts a comment.":
+        ("每行一条记录，或用 \";\" 分隔，格式为 地址[:端口[:协议]]，多个地址或端口用 \",\" 分隔。地址：IP、CIDR 网段或范围；端口：端口或端口段；协议：tcp、udp 或 all。省略的部分表示全部；IPv6 后接端口时须加方括号。\"#\" 之后为注释。",
+         "1 行に 1 レコード、または \";\" で区切ります。形式は アドレス[:ポート[:プロトコル]] で、複数のアドレスやポートは \",\" で区切ります。アドレス：IP、CIDR ブロック、範囲。ポート：ポートまたは範囲。プロトコル：tcp、udp、all。省略した部分はすべてを意味します。ポートを続ける IPv6 は角かっこで囲みます。\"#\" 以降はコメントです。"),
+    "%1 record(s)": ("%1 条记录", "%1 件のレコード"),
+    "These records are not valid:\n\n%1": ("以下记录无效：\n\n%1", "次のレコードは無効です：\n\n%1"),
+    "Format: address[, address...][:port[, port...][:protocol]]\n  address: IP | IP/prefix | IP-IP    port: N | N-M    protocol: tcp | udp | all\n  one record per line or separated by \";\"; IPv6 with ports: [address, ...]:port\nExamples:":
+        ("格式：地址[, 地址...][:端口[, 端口...][:协议]]\n  地址：IP | IP/前缀 | IP-IP    端口：N | N-M    协议：tcp | udp | all\n  每行一条记录，或用 \";\" 分隔；IPv6 后接端口：[地址, ...]:端口\n示例：",
+         "形式：アドレス[, アドレス...][:ポート[, ポート...][:プロトコル]]\n  アドレス：IP | IP/プレフィックス | IP-IP    ポート：N | N-M    プロトコル：tcp | udp | all\n  1 行に 1 レコード、または \";\" で区切る。ポート付きの IPv6：[アドレス, ...]:ポート\n例："),
+    "Please enter at least one record.": ("请至少输入一条记录。", "少なくとも 1 件のレコードを入力してください。"),
     "Block or allow traffic with chosen IP addresses and ranges, inbound and outbound, whichever capture driver is in use.":
         ("阻止或放行与指定 IP 地址和网段之间的入站、出站流量，不论使用哪种拦截驱动。",
          "指定した IP アドレスや範囲との受信・送信の通信を、どのキャプチャドライバーを使っていてもブロックまたは許可します。"),

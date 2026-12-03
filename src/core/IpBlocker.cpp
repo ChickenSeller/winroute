@@ -242,7 +242,14 @@ bool IpBlocker::apply(const QList<IpFilterRule> &rules, QString *error)
     for (const IpFilterRule &r : rules) {
         --weight;
         for (const IpFilterEntry &e : r.entries) {
-            const bool v6 = e.address.first.protocol() == QAbstractSocket::IPv6Protocol;
+          for (const bool v6 : {false, true}) {
+            // One filter per family: its addresses are this family's.
+            QList<AddressRange> addresses;
+            for (const AddressRange &ar : e.addresses)
+                if ((ar.first.protocol() == QAbstractSocket::IPv6Protocol) == v6)
+                    addresses << ar;
+            if (addresses.isEmpty())
+                continue;
             for (const bool outbound : {true, false}) {
                 if (r.direction == (outbound ? BlockDirection::Inbound : BlockDirection::Outbound))
                     continue;
@@ -250,73 +257,89 @@ bool IpBlocker::apply(const QList<IpFilterRule> &rules, QString *error)
                 // started from outside. Each covers every protocol.
                 const GUID &layer = outbound ? (v6 ? kLayerConnectV6 : kLayerConnectV4)
                                              : (v6 ? kLayerAcceptV6 : kLayerAcceptV4);
-                FWP_BYTE_ARRAY16 lo16{}, hi16{};
-                FWP_RANGE0 addrRange{}, portRange{};
-                FWPM_FILTER_CONDITION0 conds[4]{};
-                UINT32 n = 0;
+
+                // WFP ORs conditions on the same field and ANDs different
+                // fields: any of the addresses, any of the ports, the protocol.
+                // The values the conditions point at are reserved up front, so
+                // no pointer moves while they are built.
+                std::vector<FWP_BYTE_ARRAY16> bytes;
+                std::vector<FWP_RANGE0> ranges;
+                std::vector<FWPM_FILTER_CONDITION0> conds;
+                bytes.reserve(size_t(addresses.size()) * 2);
+                ranges.reserve(size_t(addresses.size() + e.ports.size()));
+                conds.reserve(size_t(addresses.size() + e.ports.size()) + 2);
 
                 // The remote address: equal to one address, or within a range.
                 // IPv4 values are host-order integers, IPv6 ones network-order
                 // bytes.
-                FWPM_FILTER_CONDITION0 &ac = conds[n++];
-                ac.fieldKey = kConditionRemoteAddress;
-                if (v6) {
-                    const Q_IPV6ADDR x = e.address.first.toIPv6Address(), y = e.address.second.toIPv6Address();
-                    std::memcpy(lo16.byteArray16, x.c, 16);
-                    std::memcpy(hi16.byteArray16, y.c, 16);
-                }
-                if (e.address.first == e.address.second) {
-                    ac.matchType = FWP_MATCH_EQUAL;
+                for (const AddressRange &ar : addresses) {
+                    FWPM_FILTER_CONDITION0 cond{};
+                    cond.fieldKey = kConditionRemoteAddress;
+                    FWP_VALUE0 lo{}, hi{};
                     if (v6) {
-                        ac.conditionValue.type = FWP_BYTE_ARRAY16_TYPE;
-                        ac.conditionValue.byteArray16 = &lo16;
+                        FWP_BYTE_ARRAY16 b1{}, b2{};
+                        const Q_IPV6ADDR x = ar.first.toIPv6Address(), y = ar.second.toIPv6Address();
+                        std::memcpy(b1.byteArray16, x.c, 16);
+                        std::memcpy(b2.byteArray16, y.c, 16);
+                        bytes.push_back(b1);
+                        lo.type = FWP_BYTE_ARRAY16_TYPE;
+                        lo.byteArray16 = &bytes.back();
+                        bytes.push_back(b2);
+                        hi.type = FWP_BYTE_ARRAY16_TYPE;
+                        hi.byteArray16 = &bytes.back();
                     } else {
-                        ac.conditionValue.type = FWP_UINT32;
-                        ac.conditionValue.uint32 = e.address.first.toIPv4Address();
+                        lo.type = hi.type = FWP_UINT32;
+                        lo.uint32 = ar.first.toIPv4Address();
+                        hi.uint32 = ar.second.toIPv4Address();
                     }
-                } else {
-                    ac.matchType = FWP_MATCH_RANGE;
-                    ac.conditionValue.type = FWP_RANGE_TYPE;
-                    ac.conditionValue.rangeValue = &addrRange;
-                    if (v6) {
-                        addrRange.valueLow.type = addrRange.valueHigh.type = FWP_BYTE_ARRAY16_TYPE;
-                        addrRange.valueLow.byteArray16 = &lo16;
-                        addrRange.valueHigh.byteArray16 = &hi16;
+                    if (ar.first == ar.second) {
+                        cond.matchType = FWP_MATCH_EQUAL;
+                        cond.conditionValue.type = lo.type;
+                        if (v6)
+                            cond.conditionValue.byteArray16 = lo.byteArray16;
+                        else
+                            cond.conditionValue.uint32 = lo.uint32;
                     } else {
-                        addrRange.valueLow.type = addrRange.valueHigh.type = FWP_UINT32;
-                        addrRange.valueLow.uint32 = e.address.first.toIPv4Address();
-                        addrRange.valueHigh.uint32 = e.address.second.toIPv4Address();
+                        ranges.push_back(FWP_RANGE0{lo, hi});
+                        cond.matchType = FWP_MATCH_RANGE;
+                        cond.conditionValue.type = FWP_RANGE_TYPE;
+                        cond.conditionValue.rangeValue = &ranges.back();
                     }
+                    conds.push_back(cond);
                 }
 
                 // The port of the side being connected to: the remote port when
                 // this computer starts the traffic, the local port otherwise.
-                if (e.hasPorts()) {
-                    FWPM_FILTER_CONDITION0 &pc = conds[n++];
-                    pc.fieldKey = outbound ? kConditionRemotePort : kConditionLocalPort;
-                    if (e.ports.first == e.ports.second) {
-                        pc.matchType = FWP_MATCH_EQUAL;
-                        pc.conditionValue.type = FWP_UINT16;
-                        pc.conditionValue.uint16 = e.ports.first;
+                for (const PortRange &pr : e.ports) {
+                    FWPM_FILTER_CONDITION0 cond{};
+                    cond.fieldKey = outbound ? kConditionRemotePort : kConditionLocalPort;
+                    if (pr.first == pr.second) {
+                        cond.matchType = FWP_MATCH_EQUAL;
+                        cond.conditionValue.type = FWP_UINT16;
+                        cond.conditionValue.uint16 = pr.first;
                     } else {
-                        portRange.valueLow.type = portRange.valueHigh.type = FWP_UINT16;
-                        portRange.valueLow.uint16 = e.ports.first;
-                        portRange.valueHigh.uint16 = e.ports.second;
-                        pc.matchType = FWP_MATCH_RANGE;
-                        pc.conditionValue.type = FWP_RANGE_TYPE;
-                        pc.conditionValue.rangeValue = &portRange;
+                        FWP_RANGE0 range{};
+                        range.valueLow.type = range.valueHigh.type = FWP_UINT16;
+                        range.valueLow.uint16 = pr.first;
+                        range.valueHigh.uint16 = pr.second;
+                        ranges.push_back(range);
+                        cond.matchType = FWP_MATCH_RANGE;
+                        cond.conditionValue.type = FWP_RANGE_TYPE;
+                        cond.conditionValue.rangeValue = &ranges.back();
                     }
+                    conds.push_back(cond);
                 }
 
-                // The protocol. All with a port means TCP or UDP (WFP ORs
-                // conditions on the same field); at the ALE layers ICMP's type
-                // and code sit in the port fields, so a port alone would not do.
+                // The protocol. All with ports means TCP or UDP; at the ALE
+                // layers ICMP's type and code sit in the port fields, so ports
+                // alone would not do.
                 const auto addProtocol = [&](UINT8 proto) {
-                    FWPM_FILTER_CONDITION0 &c = conds[n++];
-                    c.fieldKey = kConditionProtocol;
-                    c.matchType = FWP_MATCH_EQUAL;
-                    c.conditionValue.type = FWP_UINT8;
-                    c.conditionValue.uint8 = proto;
+                    FWPM_FILTER_CONDITION0 cond{};
+                    cond.fieldKey = kConditionProtocol;
+                    cond.matchType = FWP_MATCH_EQUAL;
+                    cond.conditionValue.type = FWP_UINT8;
+                    cond.conditionValue.uint8 = proto;
+                    conds.push_back(cond);
                 };
                 if (e.protocol == IpProtocol::Tcp)
                     addProtocol(6);
@@ -333,8 +356,8 @@ bool IpBlocker::apply(const QList<IpFilterRule> &rules, QString *error)
                 filter.subLayerKey = static_cast<GUID>(m_subLayer);
                 filter.weight.type = FWP_UINT64;
                 filter.weight.uint64 = &weight;
-                filter.numFilterConditions = n;
-                filter.filterCondition = conds;
+                filter.numFilterConditions = UINT32(conds.size());
+                filter.filterCondition = conds.data();
                 filter.action.type = r.action == IpRuleAction::Allow ? FWP_ACTION_PERMIT : FWP_ACTION_BLOCK;
                 UINT64 id = 0;
                 rc = FwpmFilterAdd0(engine, &filter, nullptr, &id);
@@ -348,6 +371,7 @@ bool IpBlocker::apply(const QList<IpFilterRule> &rules, QString *error)
                     addedInfo.insert(id, fi);
                 }
             }
+          }
         }
     }
 

@@ -20,7 +20,7 @@ QIcon endProcessTree();
 QIcon chain();
 QIcon proxy();
 QIcon proxyService();
-QIcon ipBlacklist();
+QIcon ipFilter();
 QIcon direct();
 QIcon block();
 QIcon profile();

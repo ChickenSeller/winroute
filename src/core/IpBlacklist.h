@@ -7,9 +7,10 @@
 #include <QStringList>
 
 // The IP filter: an ordered list of Block and Allow rules, each listing
-// entries of an address, CIDR block or range, optionally with a port or port
-// range and a protocol: "1.2.3.4", "10.0.0.0/8:8000-9000:udp",
-// "[2001:db8::/32]:443:tcp". It is enforced by Windows' own filtering platform (see IpBlocker),
+// records of addresses (CIDR blocks, ranges), optionally with ports (port
+// ranges) and a protocol: "1.2.3.4, 5.6.7.0/24 : 80, 443, 8000-9000 : tcp".
+// Records are separated by ";" or new lines, the addresses and ports of a
+// record by ",". It is enforced by Windows' own filtering platform (see IpBlocker),
 // independently of the capture backend, and matches the remote end of the
 // traffic, so a local address inside a listed range does not cut this
 // computer off. Like the proxy gateway it is a global setting kept in
@@ -36,7 +37,7 @@ enum class IpProtocol { Any, Tcp, Udp };
 struct IpBlockRule {
     bool enabled = true;
     QString name;
-    QString addresses;   // entries: "1.2.3.4; 10.0.0.0/8:443:tcp; [2001:db8::1]:53"
+    QString addresses;   // records: "1.2.3.4; 10.0.0.0/8, 5.6.7.8:80,443:tcp\n[2001:db8::1]:53"
     BlockDirection direction = BlockDirection::Both;
     IpRuleAction action = IpRuleAction::Block;
 };
@@ -44,14 +45,15 @@ struct IpBlockRule {
 using AddressRange = QPair<QHostAddress, QHostAddress>;   // inclusive, one family
 using PortRange = QPair<quint16, quint16>;               // inclusive
 
-// One entry: addresses, a port range (0-0: every port) and a protocol. The
-// port is the one of the side being connected to: the remote port of
+// One record: addresses, ports (none: every port) and a protocol. It matches
+// traffic with any of its addresses, on any of its ports, of its protocol.
+// The port is the one of the side being connected to: the remote port of
 // outbound traffic, the local port of inbound traffic.
 struct IpFilterEntry {
-    AddressRange address;
-    PortRange ports{0, 0};
+    QList<AddressRange> addresses;
+    QList<PortRange> ports;
     IpProtocol protocol = IpProtocol::Any;
-    bool hasPorts() const { return ports.first != 0; }
+    bool hasPorts() const { return !ports.isEmpty(); }
 };
 
 // One rule as enforced: its valid entries parsed.
@@ -84,16 +86,18 @@ bool parse(const QString &item, QHostAddress *first, QHostAddress *last);
 // Parses one port item: "80" or "8000-9000" (1-65535, low <= high).
 bool parsePort(const QString &item, PortRange *range);
 
-// Parses one entry: "address[:port[:protocol]]", the address part as parse()
-// takes it, in brackets when it is IPv6 and a port or protocol follows. The
-// port may be empty or "*" (every port); the protocol is tcp, udp or all.
-bool parseEntry(const QString &item, IpFilterEntry *entry);
+// Parses one record: "addresses[:ports[:protocol]]". Addresses and ports are
+// lists separated by ","; each address as parse() takes it, each port as
+// parsePort() does. The addresses go in brackets when one is IPv6 and ports
+// or a protocol follow. Ports may be empty or "*" (every port); the protocol
+// is tcp, udp or all. White space is ignored.
+bool parseEntry(const QString &record, IpFilterEntry *entry);
 
-// Splits a list into its items. Items are separated by ";",
-// ",", white space or new lines; anything after "#" on a line is a comment.
+// Splits a rule's text into its records: separated by ";" or new lines, with
+// anything after "#" on a line a comment, and white space removed.
 QStringList splitList(const QString &text);
 
-// The stored form of a list: its items joined by "; ".
+// The displayed form of a list of records: joined by "; ".
 QString joinList(const QStringList &items);
 
 // Whether the address lies in [first, last] (same family).

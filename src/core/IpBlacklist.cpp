@@ -143,18 +143,16 @@ bool parse(const QString &item, QHostAddress *first, QHostAddress *last)
 
 QStringList splitList(const QString &text)
 {
-    static const QRegularExpression sep(QStringLiteral("[;,\\s]+"));
-    QStringList items;
+    static const QRegularExpression space(QStringLiteral("\\s+"));
+    QStringList records;
     for (QString line : text.split(u'\n')) {
         const qsizetype hash = line.indexOf(u'#');
         if (hash >= 0)
             line.truncate(hash);
-        // A range may be written with spaces around its dash ("a - b").
-        static const QRegularExpression dash(QStringLiteral("\\s*-\\s*"));
-        line.replace(dash, QStringLiteral("-"));
-        items += line.split(sep, Qt::SkipEmptyParts);
+        line.remove(space);
+        records += line.split(u';', Qt::SkipEmptyParts);
     }
-    return items;
+    return records;
 }
 
 QString joinList(const QStringList &items)
@@ -177,46 +175,64 @@ bool parsePort(const QString &item, PortRange *range)
     return true;
 }
 
-bool parseEntry(const QString &item, IpFilterEntry *entry)
+// Parses "a,b,c" into address ranges; false if any is invalid or none given.
+static bool parseAddressList(const QString &text, QList<AddressRange> *out)
 {
-    const QString t = item.trimmed();
-    IpFilterEntry e;
-    QString addr, rest;
-    bool hasRest = false;
-    if (t.startsWith(u'[')) {   // "[IPv6...]:port:protocol"
-        const qsizetype close = t.indexOf(u']');
-        if (close < 0)
+    const QStringList items = text.split(u',');
+    for (const QString &item : items) {
+        AddressRange a;
+        if (!parse(item, &a.first, &a.second))
             return false;
-        addr = t.mid(1, close - 1);
-        const QString after = t.mid(close + 1);
+        out->append(a);
+    }
+    return !out->isEmpty();
+}
+
+bool parseEntry(const QString &record0, IpFilterEntry *entry)
+{
+    QString record = record0;
+    static const QRegularExpression space(QStringLiteral("\\s+"));
+    record.remove(space);
+    IpFilterEntry e;
+    QString rest;
+    bool hasRest = false;
+    if (record.startsWith(u'[')) {   // "[addresses]:ports:protocol"
+        const qsizetype close = record.indexOf(u']');
+        if (close < 0 || !parseAddressList(record.mid(1, close - 1), &e.addresses))
+            return false;
+        const QString after = record.mid(close + 1);
         if (!after.isEmpty()) {
             if (!after.startsWith(u':'))
                 return false;
             rest = after.mid(1);
             hasRest = true;
         }
-    } else if (parse(t, &e.address.first, &e.address.second)) {
-        // A whole address, CIDR block or range: IPv4, or IPv6 without brackets.
+    } else if (parseAddressList(record, &e.addresses)) {
+        // Addresses alone: IPv4, or IPv6 without brackets.
         *entry = e;
         return true;
-    } else {   // "IPv4...:port:protocol"
-        const qsizetype colon = t.indexOf(u':');
-        if (colon < 0)
+    } else {   // "IPv4 addresses:ports:protocol"
+        e.addresses.clear();
+        const qsizetype colon = record.indexOf(u':');
+        if (colon < 0 || !parseAddressList(record.left(colon), &e.addresses))
             return false;
-        addr = t.left(colon);
-        rest = t.mid(colon + 1);
+        rest = record.mid(colon + 1);
         hasRest = true;
     }
-    if (!parse(addr, &e.address.first, &e.address.second))
-        return false;
     if (hasRest) {
         const QStringList parts = rest.split(u':');
         if (parts.size() > 2)
             return false;
-        const QString port = parts.value(0).trimmed();
-        if (!port.isEmpty() && port != QLatin1String("*") && !parsePort(port, &e.ports))
-            return false;
-        const QString proto = parts.value(1).trimmed().toLower();
+        const QString ports = parts.value(0);
+        if (!ports.isEmpty() && ports != QLatin1String("*")) {
+            for (const QString &item : ports.split(u',')) {
+                PortRange p;
+                if (!parsePort(item, &p))
+                    return false;
+                e.ports.append(p);
+            }
+        }
+        const QString proto = parts.value(1).toLower();
         if (proto == QLatin1String("tcp"))
             e.protocol = IpProtocol::Tcp;
         else if (proto == QLatin1String("udp"))
@@ -243,14 +259,20 @@ bool blocks(const QList<IpFilterRule> &rules, const QHostAddress &addr, quint16 
         if (r.direction == (outbound ? BlockDirection::Inbound : BlockDirection::Outbound))
             continue;   // not this direction
         for (const IpFilterEntry &e : r.entries) {
-            // An entry with a port is TCP and/or UDP; one without is every
+            // A record with ports is TCP and/or UDP; one without is every
             // protocol unless it names one.
             if (e.protocol != IpProtocol::Any ? e.protocol != protocol : (e.hasPorts() && protocol == IpProtocol::Any))
                 continue;
-            if (e.hasPorts() && (port < e.ports.first || port > e.ports.second))
-                continue;
-            if (contains(e.address.first, e.address.second, addr))
-                return r.action == IpRuleAction::Block;
+            if (e.hasPorts()) {
+                bool inPorts = false;
+                for (const PortRange &p : e.ports)
+                    inPorts = inPorts || (port >= p.first && port <= p.second);
+                if (!inPorts)
+                    continue;
+            }
+            for (const AddressRange &a : e.addresses)
+                if (contains(a.first, a.second, addr))
+                    return r.action == IpRuleAction::Block;
         }
     }
     return false;

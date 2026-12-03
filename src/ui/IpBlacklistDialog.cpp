@@ -38,7 +38,7 @@ IpBlacklistDialog::IpBlacklistDialog(const IpBlacklist &blacklist, QWidget *pare
     : QDialog(parent), m_rules(blacklist.rules)
 {
     setWindowTitle(tr("IP Filter"));
-    setWindowIcon(icons::ipBlacklist());
+    setWindowIcon(icons::ipFilter());
     auto *layout = new QVBoxLayout(this);
 
     // The master switch. The rules stay editable while it is off.
@@ -49,13 +49,10 @@ IpBlacklistDialog::IpBlacklistDialog(const IpBlacklist &blacklist, QWidget *pare
     m_enabled->setChecked(blacklist.enabled);
     layout->addWidget(m_enabled);
 
-    auto *intro = new QLabel(tr("Rules are matched from the top, and the first rule that matches decides: Block refuses "
-                                "the traffic, Allow lets it through, exempting it from the Block rules below. Traffic no "
-                                "rule matches is allowed. A rule lists any number of addresses, CIDR blocks (10.0.0.0/8) "
-                                "and ranges (1.2.3.4-1.2.3.200), IPv4 or IPv6, each optionally narrowed to a port and a "
-                                "protocol, and matches the remote end of the traffic. "
-                                "Windows' own filtering platform enforces them, whichever capture driver is in use, "
-                                "WinRoute's own connections and the proxy gateway included."),
+    auto *intro = new QLabel(tr("Rules are matched from the top and the first match decides: Block refuses the traffic, "
+                                "Allow lets it through. Unmatched traffic is allowed. Rules match the remote address and "
+                                "are enforced by Windows' own filtering platform for all traffic, WinRoute's included, "
+                                "whichever capture driver is in use."),
                              this);
     intro->setWordWrap(true);
     layout->addWidget(intro);
@@ -140,7 +137,7 @@ void IpBlacklistDialog::rebuild(int select)
         item->setIcon(ColAction, r.action == IpRuleAction::Allow ? icons::direct() : icons::block());
         item->setFlags(item->flags() | Qt::ItemIsUserCheckable);
         item->setCheckState(ColName, r.enabled ? Qt::Checked : Qt::Unchecked);
-        QString tip = tr("%1 item(s)").arg(items.size()) + u'\n' + r.addresses.trimmed();
+        QString tip = tr("%1 record(s)").arg(items.size()) + u'\n' + r.addresses.trimmed();
         if (!bad.isEmpty()) {   // only from a hand-edited WinRoute.ini
             item->setForeground(ColAddresses, QColor(200, 40, 40));
             tip += u'\n' + tr("Ignored, not valid: %1").arg(bad.join(QStringLiteral(", ")));
@@ -245,14 +242,21 @@ bool IpBlacklistDialog::editRule(IpBlockRule *rule)
     auto *name = new QLineEdit(rule->name, &dlg);
     form->addRow(tr("Name:"), name);
     auto *addresses = new QPlainTextEdit(rule->addresses, &dlg);
-    addresses->setPlaceholderText(QStringLiteral("203.0.113.7\n198.51.100.0/24:443:tcp; 192.0.2.10-192.0.2.50:53\n[2001:db8::/32]:8000-9000:udp   # comment"));
+    addresses->setPlaceholderText(
+        tr("Format: address[, address...][:port[, port...][:protocol]]\n"
+           "  address: IP | IP/prefix | IP-IP    port: N | N-M    protocol: tcp | udp | all\n"
+           "  one record per line or separated by \";\"; IPv6 with ports: [address, ...]:port\n"
+           "Examples:")
+        + QStringLiteral("\n  203.0.113.7\n"
+                         "  198.51.100.0/24, 192.0.2.10-192.0.2.50 : 80, 443, 8000-9000 : tcp\n"
+                         "  10.0.0.0/8 : 53 : udp   # comment\n"
+                         "  [2001:db8::1, 2001:db8::/48] : 443"));
     addresses->setTabChangesFocus(true);
     form->addRow(tr("Addresses:"), addresses);
-    auto *hint = new QLabel(tr("Any number of entries, separated by semicolons, commas, spaces or new lines. An entry is "
-                               "an address, CIDR block or range, optionally followed by :port or :port range and :tcp, :udp "
-                               "or :all, such as 10.0.0.0/8:443:tcp; leaving them out means every port and protocol. "
-                               "Put IPv6 in brackets before a port: [2001:db8::1]:443. Text after # on a line is a "
-                               "comment."),
+    auto *hint = new QLabel(tr("One record per line, or separated by \";\": addresses[:ports[:protocol]], with several "
+                               "addresses or ports separated by \",\". Address: IP, CIDR block or range. Port: port or "
+                               "range. Protocol: tcp, udp or all. Omitted parts mean all; IPv6 with ports goes in "
+                               "brackets. \"#\" starts a comment."),
                             &dlg);
     hint->setWordWrap(true);
     hint->setEnabled(false);
@@ -294,12 +298,12 @@ bool IpBlacklistDialog::editRule(IpBlockRule *rule)
             if (bad.size() > 10)
                 shown << QStringLiteral("...");
             QMessageBox::warning(&dlg, dlg.windowTitle(),
-                                 tr("These are not valid entries:\n\n%1").arg(shown.join(u'\n')));
+                                 tr("These records are not valid:\n\n%1").arg(shown.join(u'\n')));
             addresses->setFocus();
             return;
         }
         if (items.isEmpty()) {
-            QMessageBox::warning(&dlg, dlg.windowTitle(), tr("Please enter at least one entry, such as an address."));
+            QMessageBox::warning(&dlg, dlg.windowTitle(), tr("Please enter at least one record."));
             addresses->setFocus();
             return;
         }
