@@ -45,6 +45,17 @@ struct Reader {
 
 } // namespace
 
+Result startsWithTls(const QByteArray &data)
+{
+    if (data.isEmpty())
+        return Result::NeedMore;
+    if (quint8(data[0]) != 0x16)
+        return Result::NotTls;
+    if (data.size() < 2)
+        return Result::NeedMore;
+    return quint8(data[1]) == 0x03 ? Result::Done : Result::NotTls;
+}
+
 Result serverName(const QByteArray &data, QString *serverName)
 {
     serverName->clear();

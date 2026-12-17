@@ -20,4 +20,10 @@ enum class Result {
 // may span several TLS records; they are joined.
 Result serverName(const QByteArray &data, QString *serverName);
 
+// Whether a connection whose client has sent `data` so far starts with a TLS
+// handshake record (0x16 0x03 ..): Done if it does, NotTls if not, NeedMore
+// until two bytes have come. HTTPS decryption decides by this rather than by
+// port, so TLS on any port is decrypted and anything else passes as it is.
+Result startsWithTls(const QByteArray &data);
+
 } // namespace tlshello

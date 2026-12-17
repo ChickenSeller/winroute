@@ -877,8 +877,11 @@ QByteArray Capture::toHar(const QList<CaptureEntry> &entries)
         for (const HttpExchange &ex : exchanges) {
             if (!ex.request.valid)
                 continue;
-            const QString scheme = (e.proto == "TLS" || e.meta.dstPort == 443) ? "https" : "http";
-            const QString host = e.meta.hostname.isEmpty() ? e.meta.target : e.meta.hostname;
+            // Decrypted connections were HTTPS whatever their port.
+            const QString scheme = (e.decrypted || e.proto == "TLS" || e.meta.dstPort == 443) ? "https" : "http";
+            QString host = e.meta.hostname.isEmpty() ? e.meta.target : e.meta.hostname;
+            if (!e.meta.hostname.isEmpty() && e.meta.dstPort != (scheme == QLatin1String("https") ? 443 : 80))
+                host += u':' + QString::number(e.meta.dstPort);
             QString url = ex.request.uri;
             if (url.startsWith('/'))
                 url = scheme + "://" + host + url;

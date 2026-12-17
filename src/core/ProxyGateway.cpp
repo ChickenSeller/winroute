@@ -5,6 +5,7 @@
 #include "NetInterfaces.h"
 #include "ProxyConnector.h"
 #include "TlsMitm.h"
+#include "TlsHello.h"
 #include "Utils.h"
 
 #include <QCoreApplication>
@@ -463,11 +464,12 @@ private:
         connectThrough(route.hops);
     }
 
-    // HTTPS decryption, as for this computer's own connections: a tunnel to
-    // port 443 that the capture records, with "Decrypt HTTPS" on.
+    // HTTPS decryption, as for this computer's own connections: a tunnel, to
+    // any port, that the capture records, with "Decrypt HTTPS" on. Whether it
+    // is decrypted is then decided by the client's first bytes in the tunnel.
     bool wantsDecryption() const
     {
-        if (m_target.port != 443 || (m_proto == Proto::Http && !m_httpConnect))
+        if (m_proto == Proto::Http && !m_httpConnect)
             return false;
         Capture *cap = m_gw->m_capture.load();
         if (!m_gw->m_certAuthority.load() || !cap || !cap->capturing(Capture::Source::Gateway) || !cap->decrypt(Capture::Source::Gateway))
@@ -536,7 +538,16 @@ private:
 
         noteCapture();
         if (m_mitm) {
-            startMitm();
+            // Decrypt only if the client starts TLS in the tunnel; a server
+            // that speaks first means it does not.
+            m_mitm = false;
+            m_sniffing = true;
+            connect(m_client, &QTcpSocket::readyRead, this, [this] { sniff(); });
+            connect(m_upstream, &QTcpSocket::readyRead, this, [this] {
+                if (m_sniffing)
+                    decide(false);
+            });
+            sniff();
             return;
         }
         if (!leftover.isEmpty() && m_client) {
@@ -551,6 +562,31 @@ private:
         pump(m_client, m_upstream, &m_sent);
         pump(m_upstream, m_client, &m_received);
         if (m_upstream->state() != QAbstractSocket::ConnectedState)
+            onSideClosed(m_upstream);
+    }
+
+    void sniff()
+    {
+        if (!m_sniffing || !m_client)
+            return;
+        const tlshello::Result r = tlshello::startsWithTls(m_client->peek(2));
+        if (r != tlshello::Result::NeedMore)
+            decide(r == tlshello::Result::Done);
+    }
+
+    void decide(bool tls)
+    {
+        if (!m_sniffing || m_finished)
+            return;
+        m_sniffing = false;
+        if (tls) {
+            m_mitm = true;
+            startMitm();
+            return;
+        }
+        pump(m_client, m_upstream, &m_sent);
+        pump(m_upstream, m_client, &m_received);
+        if (m_upstream && m_upstream->state() != QAbstractSocket::ConnectedState)
             onSideClosed(m_upstream);
     }
 
@@ -639,8 +675,9 @@ private:
     {
         if (m_stage != Stage::Open || !from || !to || to->state() != QAbstractSocket::ConnectedState)
             return;
-        // A decrypted tunnel waits for both TLS handshakes.
-        if (m_mitm && !(m_tls && m_tls->isReady()))
+        // Wait until it is known whether to decrypt, and a decrypted tunnel
+        // for both TLS handshakes.
+        if (m_sniffing || (m_mitm && !(m_tls && m_tls->isReady())))
             return;
         while (from->bytesAvailable() > 0 && to->bytesToWrite() < kMaxBuffered) {
             const QByteArray chunk = from->read(kChunk);
@@ -774,6 +811,7 @@ private:
     bool m_captured = false;         // recorded in the packet capture
     bool m_directUpstream = false;   // the upstream socket goes to the target itself
     bool m_mitm = false;             // HTTPS decryption of this tunnel
+    bool m_sniffing = false;         // may be decrypted; waiting for the client's first bytes
     QPointer<TlsMitm> m_tls;         // its TLS handshakes
 };
 

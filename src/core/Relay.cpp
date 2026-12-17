@@ -6,6 +6,7 @@
 #include "DnsClient.h"
 #include "Logger.h"
 #include "TlsMitm.h"
+#include "TlsHello.h"
 #include "UdpRelaySession.h"
 #include "Utils.h"
 
@@ -79,8 +80,10 @@ struct Attempt {
 
 class RelaySession : public QObject {
 public:
-    RelaySession(Relay *relay, quint64 id, QTcpSocket *client, const RedirectInfo &info, bool mitm = false)
-        : QObject(relay), m_relay(relay), m_id(id), m_client(client), m_info(info), m_mitm(mitm)
+    // decryptable: the client socket is a QSslSocket and the connection may be
+    // decrypted, which is decided by its first bytes (a TLS handshake or not).
+    RelaySession(Relay *relay, quint64 id, QTcpSocket *client, const RedirectInfo &info, bool decryptable = false)
+        : QObject(relay), m_relay(relay), m_id(id), m_client(client), m_info(info), m_sniffing(decryptable)
     {
         m_client->setParent(this);
         m_start = QDateTime::currentMSecsSinceEpoch();
@@ -211,12 +214,12 @@ public:
         noteCapture();
         logVerbose(QCoreApplication::translate("Relay", "%1 - %2 matching %3 rule : using %4").arg(m_info.appName, m_targetText, m_info.match.ruleName,
                                                                        action.type == ActionType::Direct ? QCoreApplication::translate("Relay", "direct connection") : m_actionText));
-        // For decryption, first read the name the client asks for from its
-        // ClientHello (peeked, so the SSL engine still gets it), then present
-        // a certificate for that name. The upstream handshake follows once the
-        // tunnel is up and the name is known.
-        if (m_mitm)
-            startMitm();
+        // A connection that may be decrypted waits for the client's first
+        // bytes (peeked, so the SSL engine still gets them): a TLS handshake is
+        // decrypted, anything else passes as it is. The upstream connection is
+        // made meanwhile.
+        if (m_sniffing)
+            startSniffing();
         if (m_finished)
             return;
         if (m_resolveVia)
@@ -268,7 +271,7 @@ private:
         delete m_upstream;
         // For HTTPS decryption the upstream leg is a TLS client; the proxy
         // handshake still runs in the clear on it until startClientEncryption().
-        m_upstream = m_mitm ? new QSslSocket(this) : new QTcpSocket(this);
+        m_upstream = (m_mitm || m_sniffing) ? new QSslSocket(this) : new QTcpSocket(this);
         m_upstream->setSocketOption(QAbstractSocket::LowDelayOption, 1);
         auto *connector = new ProxyConnector(m_upstream, a.hops, m_target, m_relay->dns(), a.timeoutMs, this);
         connector->setInterface(m_info.match.action.interfaceId);
@@ -324,6 +327,26 @@ private:
         connect(m_upstream, &QTcpSocket::disconnected, this, [this] { onSideClosed(m_upstream); });
         connect(m_upstream, &QTcpSocket::errorOccurred, this, [this] { onSideClosed(m_upstream); });
 
+        if (m_sniffing) {
+            if (leftover.isEmpty()) {
+                // Still waiting for the client's first bytes. A server that
+                // speaks first means this is not TLS from the client.
+                m_upstreamWaiting = true;
+                connect(m_upstream, &QTcpSocket::readyRead, this, [this] {
+                    if (m_sniffing)
+                        decide(false);
+                });
+                return;
+            }
+            m_sniffing = false;   // the proxy passed on server bytes already
+        }
+        wireUpstream(leftover);
+    }
+
+    // The upstream is open and the kind of connection known: TLS to decrypt,
+    // or bytes to pass as they are.
+    void wireUpstream(const QByteArray &leftover)
+    {
         if (m_mitm) {
             // The TCP/proxy tunnel is up; now do TLS to the real server. Data is
             // pumped only once both the client and upstream handshakes finish.
@@ -343,6 +366,37 @@ private:
         pump(m_upstream, m_client, &m_received);
         if (m_upstream->state() != QAbstractSocket::ConnectedState)
             onSideClosed(m_upstream);
+    }
+
+    // Watches the client's first bytes to decide whether to decrypt.
+    void startSniffing()
+    {
+        connect(m_client, &QTcpSocket::readyRead, this, [this] { sniff(); });
+        sniff();
+    }
+
+    void sniff()
+    {
+        if (!m_sniffing || !m_client)
+            return;
+        const tlshello::Result r = tlshello::startsWithTls(m_client->peek(2));
+        if (r != tlshello::Result::NeedMore)
+            decide(r == tlshello::Result::Done);
+    }
+
+    void decide(bool tls)
+    {
+        if (!m_sniffing || m_finished)
+            return;
+        m_sniffing = false;
+        if (tls) {
+            m_mitm = true;
+            startMitm();
+        }
+        if (m_upstreamWaiting) {
+            m_upstreamWaiting = false;
+            wireUpstream({});
+        }
     }
 
     // HTTPS decryption: the two TLS handshakes (the client's, for a
@@ -389,8 +443,9 @@ private:
     {
         if (!m_open || !from || !to || to->state() != QAbstractSocket::ConnectedState)
             return;
-        // For a decrypted tunnel, hold off until both TLS handshakes are done.
-        if (m_mitm && !m_tunnel)
+        // Hold off until it is known whether to decrypt, and for a decrypted
+        // tunnel until both TLS handshakes are done.
+        if (m_sniffing || (m_mitm && !m_tunnel))
             return;
         while (from->bytesAvailable() > 0 && to->bytesToWrite() < kMaxBuffered) {
             const QByteArray chunk = from->read(kChunk);
@@ -524,6 +579,8 @@ private:
     bool m_failed = false;
     bool m_finished = false;
     bool m_announced = false;
+    bool m_sniffing = false;    // may be decrypted; waiting for the client's first bytes
+    bool m_upstreamWaiting = false;   // the upstream is open, waiting for that decision
     bool m_mitm = false;        // terminate TLS to decrypt this connection
     bool m_tunnel = false;      // both handshakes done; plaintext is flowing
     QPointer<TlsMitm> m_tls;    // the TLS handshakes, when decrypting
@@ -591,12 +648,11 @@ void Relay::incomingConnection(qintptr fd)
         return;
     }
 
-    // Decide whether to terminate TLS for HTTPS decryption. Only when capture
-    // and decryption are both on, a CA is wired, the target is the standard
-    // HTTPS port, and the connection passes the capture filter. Committed here,
-    // before any byte is read, because QSslSocket must own the ClientHello.
+    // Whether the connection may be decrypted (HTTPS decryption): capture and
+    // decryption both on, a CA wired, and the capture filter passed, on any
+    // port. It then gets a QSslSocket, which must own the ClientHello, and its
+    // first bytes decide: a TLS handshake is decrypted, anything else is not.
     const bool mitm = m_capture && m_capture->capturing(Capture::Source::Local) && m_capture->decrypt(Capture::Source::Local) && m_certAuthority
-                      && info->dstPort == 443
                       && m_capture->shouldCapture(info->appName, info->appPath, info->hostname,
                                                   info->fakeIp ? QHostAddress() : info->dstAddr, info->dstPort);
 

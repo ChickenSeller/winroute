@@ -2288,6 +2288,14 @@ static void testCertAuthority()
     {
         QString sni;
         CHECK(tlshello::serverName("GET / HTTP/1.1\r\n", &sni) == tlshello::Result::NotTls);
+        // Decryption is decided by the first bytes, on any port.
+        CHECK(tlshello::startsWithTls(QByteArray()) == tlshello::Result::NeedMore);
+        CHECK(tlshello::startsWithTls(QByteArray("\x16", 1)) == tlshello::Result::NeedMore);
+        CHECK(tlshello::startsWithTls(QByteArray("\x16\x03", 2)) == tlshello::Result::Done);
+        CHECK(tlshello::startsWithTls(QByteArray("\x16\x03\x01\x06\x2a", 5)) == tlshello::Result::Done);
+        CHECK(tlshello::startsWithTls(QByteArray("\x16\x01", 2)) == tlshello::Result::NotTls);
+        CHECK(tlshello::startsWithTls("GET / HTTP/1.1\r\n") == tlshello::Result::NotTls);
+        CHECK(tlshello::startsWithTls(QByteArray("SSH-2.0", 7)) == tlshello::Result::NotTls);
         CHECK(tlshello::serverName(QByteArray("\x16\x03\x01", 3), &sni) == tlshello::Result::NeedMore);
         CHECK(tlshello::serverName(QByteArray("\x16\x03\x01\x02\x00\x01", 6), &sni) == tlshello::Result::NeedMore);
 
