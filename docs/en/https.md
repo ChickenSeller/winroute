@@ -8,7 +8,7 @@ When enabled, HTTPS connections in the capture are shown in plain text.
 
 ## How it works
 
-WinRoute decrypts captured connections to port 443 as a man in the middle:
+WinRoute decrypts captured TCP connections on any port as a man in the middle. The first bytes the application sends decide: a TLS handshake is decrypted, anything else passes as it is.
 
 1. It reads the host name (SNI) from the application's TLS handshake, issues a temporary certificate for that name with the WinRoute root certificate, and establishes a TLS connection with the application.
 2. At the same time, it connects to the real server as a client and verifies the server's certificate.
@@ -31,7 +31,7 @@ Firefox uses its own certificate store. Export the certificate in **Root Certifi
 1. On the Capture tab, select **Decrypt HTTPS: Proxy gateway**, and make sure that **Capture: Proxy gateway** is selected.
 2. If no root certificate exists yet, WinRoute creates one. This certificate is for other devices and is not installed on this computer.
 3. **Export** the certificate (`.crt`) in **Root Certificate...** and install it as a trusted root certificate on the phones, computers and other devices.
-4. Only connections to port 443 made through SOCKS5 or HTTP CONNECT are decrypted.
+4. Only connections made through SOCKS5 or HTTP CONNECT (to any port) are decrypted.
 
 Decryption for this computer and for the proxy gateway are set independently; either can be enabled alone.
 
@@ -54,6 +54,6 @@ The private key of the root certificate is stored in `%APPDATA%\WinRoute\ca`. An
 
 ## Limitations
 
-- Only TCP port 443 is decrypted.
+- Only TLS over TCP that the client starts is decrypted; protocols where the server speaks first (such as SMTP with STARTTLS) are not.
 - HTTP/2 is negotiated down to HTTP/1.1; QUIC (HTTP/3, over UDP) is not decrypted.
 - Applications that use certificate pinning refuse the connection. Exclude them with the [capture filter](./capture#filter).
