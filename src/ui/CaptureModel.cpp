@@ -6,6 +6,35 @@
 #include <QCoreApplication>
 #include <QDateTime>
 
+// "rule:what it did" for each, or "Pass (no rule matched)" when no modify
+// rule acted.
+static QString editText(const CaptureSummary &r)
+{
+    if (r.edits.isEmpty())
+        return QCoreApplication::translate("CaptureModel", "Pass (no rule matched)");
+    // A rule's "Pass" shows only when it did nothing else on the connection
+    // (a script that passed the request on and changed the response modified it).
+    QStringList parts;
+    for (const EditNote &n : r.edits) {
+        if (n.outcome == EditOutcome::Passed) {
+            bool other = false;
+            for (const EditNote &m : r.edits)
+                other = other || (m.rule == n.rule && m.outcome != EditOutcome::Passed);
+            if (other)
+                continue;
+        }
+        QString what;
+        switch (n.outcome) {
+        case EditOutcome::Passed: what = QCoreApplication::translate("CaptureModel", "Pass"); break;
+        case EditOutcome::Modified: what = QCoreApplication::translate("CaptureModel", "Modified"); break;
+        case EditOutcome::Dropped: what = QCoreApplication::translate("CaptureModel", "Dropped"); break;
+        case EditOutcome::Answered: what = QCoreApplication::translate("CaptureModel", "Scripted"); break;
+        }
+        parts << n.rule + u':' + what;
+    }
+    return parts.join(QStringLiteral(", "));
+}
+
 CaptureModel::CaptureModel(Capture *capture, QObject *parent)
     : QAbstractTableModel(parent), m_capture(capture)
 {
@@ -41,6 +70,8 @@ QVariant CaptureModel::data(const QModelIndex &index, int role) const
             return util::formatBytes(r.down);
         case ColTime:
             return r.meta.startMs ? QDateTime::fromMSecsSinceEpoch(r.meta.startMs).toString("HH:mm:ss") : QString();
+        case ColModify:
+            return editText(r);
         case ColStatus:
             if (r.truncated)
                 return QCoreApplication::translate("CaptureModel", "Truncated");
@@ -55,6 +86,9 @@ QVariant CaptureModel::data(const QModelIndex &index, int role) const
     } else if (role == Qt::ToolTipRole) {
         if (index.column() == ColProto && r.decrypted)
             return QCoreApplication::translate("CaptureModel", "Decrypted from HTTPS");
+        if (index.column() == ColModify && !r.edits.isEmpty())
+            return QCoreApplication::translate("CaptureModel", "What modify rules did on this connection:\n%1")
+                .arg(editText(r).replace(QStringLiteral(", "), QStringLiteral("\n")));
         if (index.column() == ColStatus && r.synthesized)
             return QCoreApplication::translate("CaptureModel",
                                                "WinRoute answered this query with a placeholder address; "
@@ -83,6 +117,8 @@ QVariant CaptureModel::headerData(int section, Qt::Orientation o, int role) cons
         return QCoreApplication::translate("CaptureModel", "Received");
     case ColTime:
         return QCoreApplication::translate("CaptureModel", "Time");
+    case ColModify:
+        return QCoreApplication::translate("CaptureModel", "Action");
     case ColStatus:
         return QCoreApplication::translate("CaptureModel", "Status");
     }

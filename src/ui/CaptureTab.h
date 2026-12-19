@@ -3,8 +3,11 @@
 #include <QWidget>
 
 #include "core/Capture.h"
+class BreakpointWindow;
 class CaptureModel;
 class CertAuthority;
+class QPushButton;
+class TrafficEditor;
 class QCheckBox;
 class QItemSelection;
 class QPlainTextEdit;
@@ -19,7 +22,7 @@ class QToolButton;
 class CaptureTab : public QWidget {
     Q_OBJECT
 public:
-    explicit CaptureTab(Capture *capture, CertAuthority *ca, QWidget *parent = nullptr);
+    explicit CaptureTab(Capture *capture, CertAuthority *ca, TrafficEditor *editor, QWidget *parent = nullptr);
     // Whether the proxy gateway is running: its check boxes are disabled while
     // it is not (their state is kept for when it runs again).
     void setGatewayRunning(bool running);
@@ -35,6 +38,9 @@ private:
     void onExport();
     void onFilter();
     void loadFilter();   // read the saved filter and apply it to the capture
+    void onEditRules();       // the intercept-and-modify rules
+    void showBreakpoints();   // the breakpoint window
+    void onPendingChanged();
 
     Capture *m_capture;
     CertAuthority *m_ca;
@@ -48,6 +54,13 @@ private:
     int m_gatewayRunning = -1;                   // unknown until told
     QCheckBox *m_local;     // capture this computer's connections
     QCheckBox *m_gateway;   // capture the proxy gateway's connections
+    TrafficEditor *m_editor;
+    QCheckBox *m_editLocal;     // intercept and modify this computer's connections
+    QCheckBox *m_editGateway;   // ... and the proxy gateway's
+    QString m_editGatewayTip;
+    QPushButton *m_breakButton;
+    BreakpointWindow *m_breakWindow = nullptr;
+    int m_lastPending = 0;
     QTimer *m_timer;
     quint64 m_selectedId = 0;
 };

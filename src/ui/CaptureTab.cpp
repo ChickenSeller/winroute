@@ -1,11 +1,14 @@
 #include "CaptureTab.h"
 #include "CaptureModel.h"
+#include "BreakpointWindow.h"
+#include "EditRulesDialog.h"
 #include "Icons.h"
 
 #include "core/Capture.h"
 #include "core/CertAuthority.h"
 #include "core/DnsMessage.h"
 #include "core/HttpParse.h"
+#include "core/TrafficEditor.h"
 #include "core/Utils.h"
 
 #include <QCheckBox>
@@ -240,8 +243,8 @@ bool promptCaInfo(QWidget *parent, CertAuthority::CaInfo *info)
 
 } // namespace
 
-CaptureTab::CaptureTab(Capture *capture, CertAuthority *ca, QWidget *parent)
-    : QWidget(parent), m_capture(capture), m_ca(ca)
+CaptureTab::CaptureTab(Capture *capture, CertAuthority *ca, TrafficEditor *editor, QWidget *parent)
+    : QWidget(parent), m_capture(capture), m_ca(ca), m_editor(editor)
 {
     auto *root = new QVBoxLayout(this);
     root->setContentsMargins(6, 6, 6, 6);
@@ -294,7 +297,7 @@ CaptureTab::CaptureTab(Capture *capture, CertAuthority *ca, QWidget *parent)
 
     // HTTPS decryption, for each source apart.
     auto *decryptLabel = new QLabel(tr("Decrypt HTTPS:"));
-    decryptLabel->setToolTip(tr("Decrypt captured HTTPS (port 443) connections with WinRoute's root certificate. "
+    decryptLabel->setToolTip(tr("Decrypt captured HTTPS connections, on any port, with WinRoute's root certificate. "
                                 "Capture must be started as well."));
     m_decryptLocal = new QCheckBox(tr("This computer"));
     m_decryptLocal->setToolTip(tr("Decrypt the HTTPS connections of this computer's programs. "
@@ -326,6 +329,77 @@ CaptureTab::CaptureTab(Capture *capture, CertAuthority *ca, QWidget *parent)
     bar->addStretch();
     root->addLayout(bar);
 
+    // Intercept and modify, for each source apart; remembered, off by default.
+    auto *bar2 = new QHBoxLayout;
+    auto *editLabel = new QLabel(tr("Modify:"));
+    editLabel->setToolTip(tr("Intercept and modify HTTP and WebSocket messages of the captured connections by the modify "
+                             "rules. HTTPS needs \"Decrypt HTTPS\" as well."));
+    m_editLocal = new QCheckBox(tr("This computer"));
+    m_editLocal->setToolTip(tr("Apply the modify rules to this computer's connections"));
+    m_editGateway = new QCheckBox(tr("Proxy gateway"));
+    m_editGateway->setToolTip(tr("Apply the modify rules to the connections other devices make through the proxy gateway"));
+    m_editGatewayTip = m_editGateway->toolTip();
+    const struct { QCheckBox *box; TrafficEditor::Source source; const char *key; } edits[] = {
+        {m_editLocal, TrafficEditor::Source::Local, "capture/modifyLocal"},
+        {m_editGateway, TrafficEditor::Source::Gateway, "capture/modifyGateway"},
+    };
+    for (const auto &e : edits) {
+        const bool editOn = util::appSettings().value(e.key, false).toBool();
+        e.box->setChecked(editOn);
+        m_editor->setEnabled(e.source, editOn);
+        const TrafficEditor::Source source = e.source;
+        const QString key = QString::fromLatin1(e.key);
+        connect(e.box, &QCheckBox::toggled, this, [this, source, key](bool checked) {
+            m_editor->setEnabled(source, checked);
+            util::appSettings().setValue(key, checked);
+        });
+    }
+    m_editor->setRules(TrafficEditor::loadRules());
+    auto *rulesBtn = new QPushButton(tr("Modify Rules..."));
+    connect(rulesBtn, &QPushButton::clicked, this, &CaptureTab::onEditRules);
+    m_breakButton = new QPushButton(icons::pause(), tr("Breakpoints"));
+    connect(m_breakButton, &QPushButton::clicked, this, &CaptureTab::showBreakpoints);
+    connect(m_editor, &TrafficEditor::pendingChanged, this, &CaptureTab::onPendingChanged);
+    // Browsers fall back to TCP when QUIC (HTTP/3) is blocked, so their HTTPS
+    // can be decrypted. Remembered; on by default.
+    auto *blockQuic = new QCheckBox(tr("Block QUIC"));
+    blockQuic->setToolTip(tr("While \"Decrypt HTTPS\" or \"Modify\" is on for this computer, block the captured "
+                             "programs' QUIC (HTTP/3, UDP port 443), so browsers fall back to TCP, which can be "
+                             "decrypted and modified. Without this, a browser may reach sites such as those behind "
+                             "Cloudflare over QUIC, unseen."));
+    blockQuic->setChecked(util::appSettings().value("capture/blockQuic", true).toBool());
+    m_capture->setBlockQuic(blockQuic->isChecked());
+    connect(blockQuic, &QCheckBox::toggled, this, [this](bool on) {
+        m_capture->setBlockQuic(on);
+        util::appSettings().setValue("capture/blockQuic", on);
+    });
+    // Connections to this computer itself (127.0.0.1, ::1). Remembered; off by
+    // default, as every program's local connections would otherwise go
+    // through WinRoute while capturing.
+    auto *loopback = new QCheckBox(tr("Loopback (127.0.0.1)"));
+    loopback->setToolTip(tr("Also capture this computer's connections to itself (127.0.0.1, ::1), so they can be "
+                            "decrypted and modified too, while \"This computer\" is captured. Only the programs "
+                            "and ports the capture filter takes; with no filter, every program's local connections "
+                            "go through WinRoute, so set a filter. Connections to WinRoute itself and to the "
+                            "profile's proxies are not captured."));
+    loopback->setChecked(util::appSettings().value("capture/loopback", false).toBool());
+    m_capture->setLoopback(loopback->isChecked());
+    connect(loopback, &QCheckBox::toggled, this, [this](bool on) {
+        m_capture->setLoopback(on);
+        util::appSettings().setValue("capture/loopback", on);
+    });
+    bar2->addWidget(loopback);
+    bar2->addWidget(blockQuic);
+    addSeparator(bar2);
+    bar2->addWidget(editLabel);
+    bar2->addWidget(m_editLocal);
+    bar2->addWidget(m_editGateway);
+    bar2->addSpacing(8);
+    bar2->addWidget(rulesBtn);
+    bar2->addWidget(m_breakButton);
+    bar2->addStretch();
+    root->addLayout(bar2);
+
     // List + detail.
     auto *split = new QSplitter(Qt::Horizontal);
     m_model = new CaptureModel(m_capture, this);
@@ -339,6 +413,7 @@ CaptureTab::CaptureTab(Capture *capture, CertAuthority *ca, QWidget *parent)
     m_view->setColumnWidth(CaptureModel::ColApp, 160);
     m_view->setColumnWidth(CaptureModel::ColTarget, 240);
     m_view->setColumnWidth(CaptureModel::ColProto, 80);
+    m_view->setColumnWidth(CaptureModel::ColModify, 140);
     connect(m_view->selectionModel(), &QItemSelectionModel::selectionChanged, this, &CaptureTab::onSelectionChanged);
     split->addWidget(m_view);
 
@@ -512,8 +587,10 @@ void CaptureTab::setGatewayRunning(bool running)
     const QString off = tr("The proxy gateway is not enabled");
     m_gateway->setEnabled(running);
     m_decryptGateway->setEnabled(running);
+    m_editGateway->setEnabled(running);
     m_gateway->setToolTip(running ? m_gatewayTip : off);
     m_decryptGateway->setToolTip(running ? m_decryptGatewayTip : off);
+    m_editGateway->setToolTip(running ? m_editGatewayTip : off);
 }
 
 void CaptureTab::onDecryptToggled(Capture::Source source, QCheckBox *box, bool on)
@@ -945,4 +1022,38 @@ void CaptureTab::onFilter()
         s.setValue("ports", f.rules[i].ports);
     }
     s.endArray();
+}
+
+void CaptureTab::onEditRules()
+{
+    const QList<EditRule> saved = m_editor->rules();
+    EditRulesDialog dlg(saved, this);
+    // "Apply" tries rules on live traffic; Cancel goes back to the saved ones.
+    dlg.onApply = [this](const QList<EditRule> &rules) { m_editor->setRules(rules); };
+    if (dlg.exec() != QDialog::Accepted) {
+        if (dlg.applied())
+            m_editor->setRules(saved);
+        return;
+    }
+    m_editor->setRules(dlg.rules());
+    TrafficEditor::saveRules(dlg.rules());
+}
+
+void CaptureTab::showBreakpoints()
+{
+    if (!m_breakWindow)
+        m_breakWindow = new BreakpointWindow(m_editor, this);
+    m_breakWindow->show();
+    m_breakWindow->raise();
+    m_breakWindow->activateWindow();
+}
+
+// A new message held at a breakpoint brings up the window.
+void CaptureTab::onPendingChanged()
+{
+    const int n = int(m_editor->pending().size());
+    m_breakButton->setText(n ? tr("Breakpoints (%1)").arg(n) : tr("Breakpoints"));
+    if (n > m_lastPending && (!m_breakWindow || !m_breakWindow->isVisible()))
+        showBreakpoints();
+    m_lastPending = n;
 }

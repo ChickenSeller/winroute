@@ -100,7 +100,7 @@ jobs:
           foreach ($dir in 'build', 'build-forum') {
             $missing = 'WinRoute.exe', 'nfapi.dll', 'WinDivert.dll', 'WinDivert64.sys',
                        'drivers/demo/netfilter2.sys', 'drivers/a/netfilter2.sys', 'drivers/b/netfilter2.sys',
-                       'Qt6Core.dll', 'Qt6Widgets.dll', 'Qt6Network.dll', 'libstdc++-6.dll', 'platforms/qwindows.dll' |
+                       'Qt6Core.dll', 'Qt6Widgets.dll', 'Qt6Network.dll', 'Qt6Qml.dll', 'libstdc++-6.dll', 'platforms/qwindows.dll' |
               Where-Object { -not (Test-Path "$dir/stage/$_") }
             if ($missing) { throw "Missing from the $dir installer: $($missing -join ', ')" }
           }

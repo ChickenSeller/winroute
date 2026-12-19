@@ -357,6 +357,7 @@ bool WinDivertInterceptor::start(const InterceptorContext &ctx, QString *error)
         m_dnsThread = std::thread([this] { dnsLoop(); });
     if (m_udpHandle != INVALID_HANDLE_VALUE)
         m_udpThread = std::thread([this] { udpLoop(); });
+    m_quicWatcher = std::thread([this] { quicWatch(); });
     return true;
 }
 
@@ -384,6 +385,10 @@ void WinDivertInterceptor::stop()
         m_udpThread.join();
     if (m_dnsThread.joinable())
         m_dnsThread.join();
+    if (m_quicWatcher.joinable())
+        m_quicWatcher.join();
+    closeQuic();
+    closeLoop();
     for (HANDLE *h : {&m_networkHandle, &m_udpHandle, &m_dnsHandle}) {
         if (*h != INVALID_HANDLE_VALUE) {
             api->close(*h);
@@ -682,10 +687,15 @@ void WinDivertInterceptor::networkLoop()
                 quint8 dstCopy[16];
                 std::memcpy(dstCopy, it->realDst, 16);
                 const quint16 realPort = it->realPort;
+                const bool loopback = it->loopback;
                 lock.unlock();
                 wdpkt::setTcpSrc(buf.data(), len, dstCopy, realPort);
-                addr.Outbound = 0;   // deliver inbound to the application
-                addr.Loopback = 0;
+                // A loopback connection stays on loopback; otherwise deliver
+                // inbound to the application, as if from the server.
+                if (!loopback) {
+                    addr.Outbound = 0;
+                    addr.Loopback = 0;
+                }
                 rewritten = true;
                 ++nRev;
             }
@@ -1068,4 +1078,225 @@ void WinDivertInterceptor::injectUdpBypass(const UdpDatagram &dg)
         }
     }
     WinDivertApi::instance()->send(m_udpHandle, pkt.data(), n, nullptr, &addr);
+}
+
+// Opens the QUIC handle while the capture blocks QUIC, and closes it when it
+// no longer does (or the interceptor stops).
+void WinDivertInterceptor::quicWatch()
+{
+    const WinDivertApi *api = WinDivertApi::instance();
+    while (m_running) {
+        const bool want = m_ctx.capture && m_ctx.capture->blocksQuic();
+        if (want && m_quicHandle == INVALID_HANDLE_VALUE) {
+            m_quicHandle = api->open("outbound and udp and udp.DstPort == 443 and not loopback and not impostor",
+                                     WINDIVERT_LAYER_NETWORK, -103, 0);
+            if (m_quicHandle != INVALID_HANDLE_VALUE) {
+                m_quicClosing = false;
+                m_quicThread = std::thread([this] { quicLoop(); });
+            }
+        } else if (!want && m_quicHandle != INVALID_HANDLE_VALUE) {
+            closeQuic();
+        }
+        const bool loop = m_ctx.capture && m_ctx.capture->interceptsLoopback();
+        if (loop && m_loopHandle == INVALID_HANDLE_VALUE) {
+            const std::string filter = "tcp and loopback and not impostor and tcp.SrcPort != "
+                                       + std::to_string(m_relayPort) + " and tcp.DstPort != " + std::to_string(m_relayPort);
+            m_loopHandle = api->open(filter.c_str(), WINDIVERT_LAYER_NETWORK, -104, 0);
+            if (m_loopHandle != INVALID_HANDLE_VALUE) {
+                m_loopClosing = false;
+                m_loopThread = std::thread([this] { loopLoop(); });
+            } else {
+                logError(QCoreApplication::translate("Interceptor", "WinDivert could not divert loopback traffic (error %1)")
+                             .arg(GetLastError()));
+            }
+        } else if (!loop && m_loopHandle != INVALID_HANDLE_VALUE) {
+            closeLoop();
+        }
+        for (int i = 0; i < 5 && m_running; ++i)
+            std::this_thread::sleep_for(std::chrono::milliseconds(100));
+    }
+}
+
+void WinDivertInterceptor::closeQuic()
+{
+    if (m_quicHandle == INVALID_HANDLE_VALUE)
+        return;
+    const WinDivertApi *api = WinDivertApi::instance();
+    // As in stop(): stop receiving, let the loop reinject what is queued.
+    m_quicClosing = true;
+    api->shutdown(m_quicHandle, WINDIVERT_SHUTDOWN_RECV);
+    if (m_quicThread.joinable())
+        m_quicThread.join();
+    api->close(m_quicHandle);
+    m_quicHandle = INVALID_HANDLE_VALUE;
+}
+
+// Drops the captured programs' QUIC, so browsers fall back to TCP; anything
+// else is sent on. The decision is kept per local port for a while.
+void WinDivertInterceptor::quicLoop()
+{
+    const WinDivertApi *api = WinDivertApi::instance();
+    std::vector<unsigned char> buf(WINDIVERT_MTU_MAX);
+    WINDIVERT_ADDRESS addr;
+    UINT len = 0;
+    struct Decision {
+        qint64 ms = 0;
+        bool block = false;
+    };
+    QHash<quint16, Decision> decided;   // by local port
+
+    while (true) {
+        if (!api->recv(m_quicHandle, buf.data(), UINT(buf.size()), &len, &addr)) {
+            if (m_quicClosing || !m_running)
+                break;
+            continue;
+        }
+        wdpkt::Endpoints ep;
+        const unsigned char *payload = nullptr;
+        unsigned plen = 0;
+        if (!wdpkt::readUdp(buf.data(), len, &ep, &payload, &plen)) {
+            api->send(m_quicHandle, buf.data(), len, nullptr, &addr);
+            continue;
+        }
+        const qint64 now = QDateTime::currentMSecsSinceEpoch();
+        Decision &d = decided[ep.srcPort];
+        if (now - d.ms > 10000) {
+            const QHostAddress src = hostFromBytes(ep.src, ep.v6);
+            const QHostAddress dst = hostFromBytes(ep.dst, ep.v6);
+            const quint32 owner = procinfo::udpOwnerPid(src, ep.srcPort);
+            const bool wasBlocked = d.block;
+            d.ms = now;
+            d.block = false;
+            if (owner && owner != m_selfPid && m_ctx.capture) {
+                const procinfo::Info p = procinfo::lookup(owner);
+                const QString name = p.path.isEmpty() ? p.name : QFileInfo(p.path).fileName();
+                const bool fake = m_ctx.fakeDns && FakeDns::isFake(dst);
+                const QString host = fake ? m_ctx.fakeDns->hostnameFor(dst)
+                                          : (m_ctx.dnsCache ? m_ctx.dnsCache->lookup(dst) : QString());
+                d.block = m_ctx.capture->shouldBlockQuic(name, p.path, host, fake ? QHostAddress() : dst);
+                if (d.block && !wasBlocked)
+                    logNormal(QCoreApplication::translate("Interceptor", "%1 - %2 QUIC blocked while HTTPS is decrypted or modified, so the program uses TCP")
+                                  .arg(name, host.isEmpty() ? util::formatEndpoint(dst, 443) : host + QStringLiteral(":443")));
+            }
+        }
+        const bool block = d.block;
+        if (decided.size() > 4096)
+            decided.clear();   // d is gone from here
+        if (block)
+            continue;   // dropped
+        api->send(m_quicHandle, buf.data(), len, nullptr, &addr);
+    }
+}
+
+bool WinDivertInterceptor::interceptLoopback(const QString &appName, const QString &appPath, const QHostAddress &dst,
+                                             quint16 dport) const
+{
+    if (!m_ctx.capture || !m_ctx.capture->shouldCaptureLoopback(appName, appPath, dst, dport))
+        return false;
+    if (dport == m_relayPort)
+        return false;
+    {
+        // A proxy of the profile on this computer is left alone.
+        QMutexLocker lock(&m_rulesMutex);
+        if (m_proxyEndpoints.contains(util::formatEndpoint(dst, dport)))
+            return false;
+    }
+    // Nothing listening: the connection is refused as usual, not accepted by
+    // the relay and then closed. WinRoute's own listeners (proxy gateway) are
+    // not captured twice.
+    const quint32 listener = procinfo::tcpListenerPid(dst, dport);
+    return listener != 0 && listener != m_selfPid;
+}
+
+void WinDivertInterceptor::closeLoop()
+{
+    if (m_loopHandle == INVALID_HANDLE_VALUE)
+        return;
+    const WinDivertApi *api = WinDivertApi::instance();
+    m_loopClosing = true;
+    api->shutdown(m_loopHandle, WINDIVERT_SHUTDOWN_RECV);
+    if (m_loopThread.joinable())
+        m_loopThread.join();
+    api->close(m_loopHandle);
+    m_loopHandle = INVALID_HANDLE_VALUE;
+}
+
+// Loopback TCP, while loopback capture is on. Each connection is decided on
+// its SYN (a reused port is decided again); the captured ones have their
+// packets pointed at the relay's port, on the same loopback address. Their
+// relay's packets back are restored in networkLoop().
+void WinDivertInterceptor::loopLoop()
+{
+    const WinDivertApi *api = WinDivertApi::instance();
+    std::vector<unsigned char> buf(WINDIVERT_MTU_MAX);
+    WINDIVERT_ADDRESS addr;
+    UINT len = 0;
+    while (true) {
+        if (!api->recv(m_loopHandle, buf.data(), UINT(buf.size()), &len, &addr)) {
+            if (m_loopClosing || !m_running)
+                break;
+            continue;
+        }
+        wdpkt::Endpoints ep;
+        if (!wdpkt::readTcp(buf.data(), len, &ep)) {
+            api->send(m_loopHandle, buf.data(), len, nullptr, &addr);
+            continue;
+        }
+        if (ep.syn) {
+            const QHostAddress src = hostFromBytes(ep.src, ep.v6);
+            const QHostAddress dst = hostFromBytes(ep.dst, ep.v6);
+            Conn c;
+            c.pid = procinfo::tcpOwnerPid(src, ep.srcPort);
+            c.v6 = ep.v6;
+            std::memcpy(c.realDst, ep.dst, 16);
+            c.realPort = ep.dstPort;
+            c.createdMs = QDateTime::currentMSecsSinceEpoch();
+            c.loopback = true;
+            const RuleEnginePtr engine = rules();
+            if (engine && c.pid != 0 && c.pid != m_selfPid) {
+                const procinfo::Info pinfo = procinfo::lookup(c.pid);
+                c.appPath = pinfo.path;
+                c.appName = pinfo.path.isEmpty() ? pinfo.name : QFileInfo(pinfo.path).fileName();
+                c.sessionId = pinfo.sessionId;
+                const ProfileOptions &opt = engine->profile().options;
+                const bool isService = c.pid == 4 || c.sessionId == 0;
+                const bool skip = (isService && !opt.processServices)
+                                  || (!isService && c.sessionId != m_selfSession && !opt.processOtherUsers);
+                if (!skip && interceptLoopback(c.appName, c.appPath, dst, ep.dstPort)) {
+                    c.state = State::Active;
+                    c.match.ruleName = QCoreApplication::translate("Interceptor", "Loopback");
+                    c.resolver = engine->resolverFor(c.match, false);
+                    RedirectInfo info;
+                    info.pid = c.pid;
+                    info.appPath = c.appPath;
+                    info.appName = c.appName;
+                    info.srcAddr = src;
+                    info.srcPort = ep.srcPort;
+                    info.dstAddr = dst;
+                    info.dstPort = ep.dstPort;
+                    info.match = c.match;
+                    info.resolver = c.resolver;
+                    info.createdMs = c.createdMs;
+                    if (m_ctx.flows)
+                        m_ctx.flows->add(info);
+                    logVerbose(QCoreApplication::translate("Interceptor", "%1 - %2 loopback connection captured")
+                                   .arg(c.appName, util::formatEndpoint(dst, ep.dstPort)));
+                }
+            }
+            QMutexLocker lock(&m_connMutex);
+            m_conns.insert(ep.srcPort, c);
+        }
+        bool active = false;
+        {
+            QMutexLocker lock(&m_connMutex);
+            auto it = m_conns.find(ep.srcPort);
+            active = it != m_conns.end() && it->loopback && it->state == State::Active && it->realPort == ep.dstPort
+                     && std::memcmp(it->realDst, ep.dst, 16) == 0;
+        }
+        // To the relay, on the same loopback address; the source port is kept
+        // so the relay finds the flow.
+        if (active)
+            wdpkt::setTcpDst(buf.data(), len, ep.dst, m_relayPort);
+        api->send(m_loopHandle, buf.data(), len, nullptr, &addr);
+    }
 }

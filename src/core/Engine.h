@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Capture.h"
+#include "TrafficEditor.h"
 #include "CertAuthority.h"
 #include "FakeDns.h"
 #include "FlowTable.h"
@@ -59,6 +60,8 @@ public:
     Capture *capture() { return &m_capture; }
     // The local CA used for optional HTTPS decryption (off by default).
     CertAuthority *certAuthority() { return &m_certAuthority; }
+    // Intercept and modify (off by default).
+    TrafficEditor *trafficEditor() { return &m_trafficEditor; }
     void closeConnection(quint64 id) { m_relay->closeConnection(id); }
     void resetProxyFailures() { m_relay->resetProxyFailures(); }
     void setLocalDnsAvailable(bool available) { m_interceptor->setLocalDnsAvailable(available); }
@@ -67,6 +70,7 @@ public:
 
 private:
     FlowTable m_flows;
+    TrafficEditor m_trafficEditor;
     Capture m_capture;
     CertAuthority m_certAuthority;
     FakeDns m_fakeDns;

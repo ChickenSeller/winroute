@@ -100,6 +100,7 @@ private:
         bool fakeIp = false;       // destination was a fake-DNS address (host name only)
         RuleMatch match;           // the matched rule/action, for the flow record
         NameResolver resolver;     // who resolves a fake-DNS name
+        bool loopback = false;     // a captured loopback connection (loopLoop)
     };
 
     // Decides proxy/direct/block for a connection (sets c.state), using c.pid and
@@ -119,6 +120,28 @@ private:
     std::thread m_networkThread;
     std::thread m_dnsThread;
     std::thread m_udpThread;
+
+    // Block QUIC (Capture::blocksQuic): outbound UDP to port 443 is diverted
+    // only while the capture asks for it, by a handle the watcher opens and
+    // closes.
+    void quicWatch();
+    void quicLoop();
+    void closeQuic();
+    HANDLE m_quicHandle = INVALID_HANDLE_VALUE;
+    std::thread m_quicThread;
+    std::thread m_quicWatcher;
+    std::atomic<bool> m_quicClosing{false};
+
+    // Loopback capture (Capture::interceptsLoopback): loopback TCP is diverted
+    // only while it is on, by a handle the same watcher opens and closes. The
+    // connections the capture takes are pointed at the relay's port; the
+    // relay's packets back are restored in networkLoop().
+    void loopLoop();
+    void closeLoop();
+    bool interceptLoopback(const QString &appName, const QString &appPath, const QHostAddress &dst, quint16 dport) const;
+    HANDLE m_loopHandle = INVALID_HANDLE_VALUE;
+    std::thread m_loopThread;
+    std::atomic<bool> m_loopClosing{false};
 
     mutable QMutex m_rulesMutex;
     RuleEnginePtr m_rules;

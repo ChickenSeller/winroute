@@ -26,6 +26,7 @@ std::unique_ptr<Interceptor> makeInterceptor(QString *key)
 Engine::Engine(QObject *parent)
     : QObject(parent)
 {
+    m_capture.setEditor(&m_trafficEditor);
     m_relayThread.setObjectName("relay");
     m_relay = new Relay(&m_flows);
     m_relay->moveToThread(&m_relayThread);

@@ -2,6 +2,7 @@
 // DNS messages and the proxy protocol handshakes (against in-process proxies).
 
 #include "core/Capture.h"
+#include "core/ProcessInfo.h"
 #include "core/CertAuthority.h"
 #include "core/DnsMessage.h"
 #include "core/IpBlacklist.h"
@@ -13,6 +14,9 @@
 #include "core/NetInterfaces.h"
 #include "core/LoopGuard.h"
 #include "core/TlsHello.h"
+#include "core/ScriptBackend.h"
+#include "core/TrafficEditor.h"
+#include "core/TrafficStream.h"
 #include "core/Profile.h"
 #include "core/ProxyConnector.h"
 #include "core/ProxyDns.h"
@@ -26,6 +30,7 @@
 #include <QCoreApplication>
 #include <QNetworkProxyFactory>
 #include <QElapsedTimer>
+#include <QThread>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -2467,6 +2472,682 @@ static void testCertAuthority()
         qputenv("APPDATA", savedAppData);
 }
 
+// Intercept and modify: HTTP/WebSocket framing on a connection, the rule
+// actions, the script interface and breakpoints.
+namespace {
+
+struct StreamRig {
+    TrafficStream *stream = nullptr;
+    QByteArray up, down;   // forwarded: toward the server, toward the client
+    bool closed = false;
+    StreamRig(TrafficEditor *ed, bool tls = true)
+    {
+        StreamContext ctx;
+        ctx.app = "app.exe";
+        ctx.host = "example.com";
+        ctx.port = tls ? 443 : 80;
+        ctx.tls = tls;
+        ctx.connection = 7;
+        stream = new TrafficStream(ed, ctx);
+        stream->onOutput = [this](CaptureDir d, const QByteArray &b) { (d == CaptureDir::Up ? up : down) += b; };
+        stream->onClose = [this] { closed = true; };
+    }
+    ~StreamRig() { delete stream; }
+    // Feeds one byte at a time, to try every split.
+    void feedSlowly(CaptureDir d, const QByteArray &b)
+    {
+        for (char c : b)
+            stream->feed(d, QByteArray(1, c));
+    }
+};
+
+bool waitFor(const std::function<bool()> &cond, int ms = 5000)
+{
+    QElapsedTimer t;
+    t.start();
+    while (!cond() && t.elapsed() < ms) {
+        QCoreApplication::processEvents(QEventLoop::AllEvents, 20);
+        QThread::msleep(2);
+    }
+    return cond();
+}
+
+EditRule editRule(EditAction action, int stages, const QString &urls = {})
+{
+    EditRule r;
+    r.name = "test";
+    r.action = action;
+    r.stages = stages;
+    r.urls = urls;
+    return r;
+}
+
+QByteArray unmaskFrame(const QByteArray &f, int *opcode)
+{
+    *opcode = quint8(f[0]) & 0x0f;
+    const bool masked = quint8(f[1]) & 0x80;
+    qsizetype hl = 2;
+    quint64 len = quint8(f[1]) & 0x7f;
+    if (len == 126) {
+        len = (quint8(f[2]) << 8) | quint8(f[3]);
+        hl = 4;
+    }
+    QByteArray p = f.mid(hl + (masked ? 4 : 0), qsizetype(len));
+    if (masked)
+        for (qsizetype i = 0; i < p.size(); ++i)
+            p[i] = char(p[i] ^ f[hl + (i % 4)]);
+    return p;
+}
+
+} // namespace
+
+static QString EditRulesNameFor(EditAction a)
+{
+    return QStringLiteral("rule%1").arg(int(a));
+}
+
+static void testTrafficStream()
+{
+    TrafficEditor ed;
+    const QByteArray get = "GET /a HTTP/1.1\r\nHost: example.com\r\nAccept-Encoding: gzip\r\n\r\n";
+    const QByteArray post = "POST /b HTTP/1.1\r\nHost: example.com\r\nContent-Length: 5\r\n\r\nhello";
+    const QByteArray chunkedReq = "POST /c HTTP/1.1\r\nHost: example.com\r\nTransfer-Encoding: chunked\r\n\r\n"
+                                  "3\r\nabc\r\n2;x=y\r\nde\r\n0\r\nTrailer: 1\r\n\r\n";
+    const QByteArray resp1 = "HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nok";
+    const QByteArray respChunked = "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n4\r\nwxyz\r\n0\r\n\r\n";
+
+    // No rules: every byte goes through as it is, whatever the splits.
+    {
+        StreamRig rig(&ed);
+        rig.feedSlowly(CaptureDir::Up, get + post + chunkedReq);
+        rig.feedSlowly(CaptureDir::Down, resp1 + respChunked + "HTTP/1.1 100 Continue\r\n\r\n" + resp1);
+        CHECK(rig.up == get + post + chunkedReq);
+        CHECK(rig.down == resp1 + respChunked + "HTTP/1.1 100 Continue\r\n\r\n" + resp1);
+    }
+    // Not HTTP: passes through untouched (and a server that speaks first).
+    {
+        StreamRig rig(&ed);
+        const QByteArray tls = QByteArray::fromHex("16030100a5010000a10303") + QByteArray(40, 'x');
+        rig.stream->feed(CaptureDir::Up, tls);
+        rig.stream->feed(CaptureDir::Down, "anything");
+        CHECK(rig.up == tls && rig.down == "anything");
+        StreamRig smtp(&ed, false);
+        smtp.stream->feed(CaptureDir::Down, "220 mail ESMTP\r\n");
+        smtp.stream->feed(CaptureDir::Up, "EHLO x\r\n");
+        CHECK(smtp.down == "220 mail ESMTP\r\n" && smtp.up == "EHLO x\r\n");
+    }
+    // A response to HEAD, a 204 and a 304 carry no body, whatever their headers.
+    {
+        StreamRig rig(&ed);
+        const QByteArray head = "HEAD /h HTTP/1.1\r\nHost: example.com\r\n\r\n";
+        rig.stream->feed(CaptureDir::Up, head + get);
+        const QByteArray headResp = "HTTP/1.1 200 OK\r\nContent-Length: 1000\r\n\r\n";
+        rig.feedSlowly(CaptureDir::Down, headResp + resp1);
+        CHECK(rig.down == headResp + resp1);
+    }
+
+    // Drop with an error response: the server never sees the request, and the
+    // client gets the error in that request's turn among the real responses.
+    {
+        EditRule r = editRule(EditAction::Drop, int(EditStage::Request), "*/b");
+        r.dropStatus = 404;
+        ed.setRules({r});
+        StreamRig rig(&ed);
+        rig.stream->feed(CaptureDir::Up, get + post + get);
+        CHECK(rig.up == get + get);
+        CHECK(rig.down.isEmpty());   // the first response is not there yet
+        rig.stream->feed(CaptureDir::Down, resp1);
+        CHECK(rig.down.startsWith(resp1 + "HTTP/1.1 404 Not Found\r\n"));
+        rig.stream->feed(CaptureDir::Down, respChunked);
+        CHECK(rig.down.endsWith(respChunked));
+        // Dropped first: answered at once.
+        StreamRig first(&ed);
+        first.stream->feed(CaptureDir::Up, post);
+        CHECK(first.up.isEmpty() && first.down.startsWith("HTTP/1.1 404 Not Found\r\n"));
+        // Drop that closes the connection.
+        r.dropMode = DropMode::Close;
+        ed.setRules({r});
+        StreamRig closing(&ed);
+        closing.stream->feed(CaptureDir::Up, post);
+        CHECK(closing.closed && closing.up.isEmpty());
+    }
+    // A rule that acts on responses asks for them uncompressed.
+    {
+        ed.setRules({editRule(EditAction::Breakpoint, int(EditStage::Response), "example.com/a")});
+        StreamRig rig(&ed);
+        rig.stream->feed(CaptureDir::Up, get);
+        CHECK(rig.up.contains("Accept-Encoding: identity\r\n") && !rig.up.contains("gzip"));
+        StreamRig other(&ed);
+        other.stream->feed(CaptureDir::Up, "GET /z HTTP/1.1\r\nHost: example.com\r\nAccept-Encoding: gzip\r\n\r\n");
+        CHECK(other.up.contains("gzip"));
+    }
+
+    // Scripts: the event and the result, JSON both ways.
+    {
+        EditItem req;
+        req.stage = EditStage::Request;
+        req.method = "POST";
+        req.target = "/x?y=1";
+        req.url = "https://example.com/x?y=1";
+        req.headers = {{"Host", "example.com"}, {"X-A", "1"}};
+        req.body = "hi";
+        req.ruleName = "r";
+        req.app = "app.exe";
+        const QJsonObject ev = editscript::toEvent(req);
+        CHECK(ev.value("version").toInt() == 1 && ev.value("stage").toString() == "request");
+        CHECK(ev.value("request").toObject().value("path").toString() == "/x?y=1");
+        CHECK(ev.value("request").toObject().value("body").toString() == "hi");
+        CHECK(!ev.value("request").toObject().value("isBase64Encoded").toBool());
+        CHECK(ev.value("connection").toObject().value("tls").toBool());
+        EditItem bin = req;
+        bin.body = QByteArray("\xff\x00\x01", 3);
+        CHECK(editscript::toEvent(bin).value("request").toObject().value("isBase64Encoded").toBool());
+
+        EditResult out;
+        QString err;
+        CHECK(editscript::applyResult(QJsonValue(), req, &out, &err) && out.kind == EditResult::Pass);
+        CHECK(editscript::applyResult(QJsonObject{{"action", "drop"}}, req, &out, &err) && out.kind == EditResult::Drop);
+        CHECK(editscript::applyResult(QJsonObject{{"action", "replace"}, {"request", QJsonObject{{"body", "bye"}}}}, req, &out, &err)
+              && out.kind == EditResult::Replace && out.item.body == "bye" && out.item.headers.size() == 2
+              && out.item.header("X-A") == "1");
+        CHECK(editscript::applyResult(QJsonObject{{"action", "replace"}, {"request", QJsonObject{{"body", "/w=="}, {"isBase64Encoded", true}}}},
+                                      req, &out, &err)
+              && out.item.body == QByteArray("\xff", 1));
+        CHECK(editscript::applyResult(QJsonObject{{"action", "replace"}, {"request", QJsonObject{{"body", "hi"}}}}, req, &out, &err)
+              && out.kind == EditResult::Pass);   // nothing changed
+        CHECK(editscript::applyResult(QJsonObject{{"action", "respond"}, {"response", QJsonObject{{"status", 418}, {"body", "tea"}}}},
+                                      req, &out, &err)
+              && out.kind == EditResult::Respond && out.item.status == 418 && out.item.body == "tea");
+        CHECK(!editscript::applyResult(QJsonObject{{"action", "explode"}}, req, &out, &err) && !err.isEmpty());
+        CHECK(!editscript::applyResult(QJsonObject{{"action", "replace"}, {"request", QJsonObject{{"headers", "x"}}}}, req, &out, &err));
+        CHECK(!editscript::applyResult(QJsonObject{{"action", "replace"}, {"request", QJsonObject{{"path", "a b"}}}}, req, &out, &err));
+        CHECK(!editscript::applyResult(QJsonValue(3), req, &out, &err));
+
+        // The JavaScript backend.
+        CHECK(TrafficEditor::checkScript("javascript", "function handler(e, c) { return null; }").isEmpty());
+        CHECK(!TrafficEditor::checkScript("javascript", "function handler(e, c) { return ; ").isEmpty());
+        CHECK(!TrafficEditor::checkScript("javascript", "var x = 1;").isEmpty());   // no handler
+        CHECK(!TrafficEditor::checkScript("lua", "x").isEmpty());
+        // Every template compiles, and there is one for HTTP and one for WebSocket.
+        const QList<ScriptBackend::Template> templates = TrafficEditor::scriptTemplates("javascript");
+        CHECK(templates.size() >= 3);
+        for (const ScriptBackend::Template &t : templates)
+            CHECK(!t.title.isEmpty() && TrafficEditor::checkScript("javascript", t.code).isEmpty());
+        const int http = int(EditStage::Request) | int(EditStage::Response);
+        const int ws = int(EditStage::WsSend) | int(EditStage::WsReceive);
+        CHECK(TrafficEditor::scriptTemplate("javascript", ws).contains("event.message"));
+        CHECK(TrafficEditor::scriptTemplate("javascript", http).contains("event.response"));
+        CHECK(TrafficEditor::scriptTemplate("javascript", 15) == templates.first().code);
+        {
+            // The HTTP template adds a header to requests and rewrites JSON.
+            EditRule t = editRule(EditAction::Script, http);
+            t.script = TrafficEditor::scriptTemplate("javascript", http);
+            ed.setRules({t});
+            StreamRig rig(&ed);
+            rig.stream->feed(CaptureDir::Up, get);
+            CHECK(waitFor([&] { return !rig.up.isEmpty(); }) && rig.up.contains("X-Debug: 1\r\n"));
+            rig.stream->feed(CaptureDir::Down, "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: 11\r\n\r\n{ \"a\" : 1 }");
+            CHECK(waitFor([&] { return !rig.down.isEmpty(); }) && rig.down.endsWith("Content-Length: 7\r\n\r\n{\"a\":1}"));
+            // The WebSocket template drops "heartbeat" messages from the server.
+            t = editRule(EditAction::Script, ws);
+            t.script = TrafficEditor::scriptTemplate("javascript", ws);
+            ed.setRules({t});
+            StreamRig w(&ed);
+            w.stream->feed(CaptureDir::Up, "GET /ws HTTP/1.1\r\nHost: example.com\r\nUpgrade: websocket\r\n\r\n");
+            const QByteArray sw = "HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\n\r\n";
+            const QByteArray keep = trafficstream::wsFrame(1, "hello", false);
+            w.stream->feed(CaptureDir::Down, sw + trafficstream::wsFrame(1, "heartbeat 1", false) + keep);
+            CHECK(waitFor([&] { return w.down.size() >= sw.size() + keep.size(); }) && w.down == sw + keep);
+            ed.setRules({});
+        }
+
+        // A script on a whole exchange: the request gets a header, the
+        // chunked response's body is changed and re-framed with a length.
+        EditRule s = editRule(EditAction::Script, int(EditStage::Request) | int(EditStage::Response));
+        s.script = R"JS(
+            var seen = 0;
+            function handler(event, context) {
+                seen++;
+                if (event.stage === "request") {
+                    var h = event.request.headers.concat([["X-Seen", String(seen)], ["X-Rule", context.rule]]);
+                    return { action: "replace", request: { headers: h } };
+                }
+                return { action: "replace", response: { body: event.response.body.toUpperCase() + "!" } };
+            })JS";
+        ed.setRules({s});
+        StreamRig rig(&ed);
+        rig.stream->feed(CaptureDir::Up, post);
+        CHECK(waitFor([&] { return !rig.up.isEmpty(); }));
+        CHECK(rig.up.contains("X-Seen: 1\r\n") && rig.up.contains("X-Rule: test\r\n") && rig.up.endsWith("\r\n\r\nhello"));
+        rig.stream->feed(CaptureDir::Down, respChunked);
+        CHECK(waitFor([&] { return !rig.down.isEmpty(); }));
+        CHECK(rig.down.startsWith("HTTP/1.1 200 OK\r\n") && rig.down.contains("Content-Length: 5\r\n")
+              && !rig.down.contains("chunked") && rig.down.endsWith("\r\n\r\nWXYZ!"));
+        // A chunked request is collected, given to the script decoded.
+        rig.up.clear();
+        rig.feedSlowly(CaptureDir::Up, chunkedReq);
+        CHECK(waitFor([&] { return !rig.up.isEmpty(); }));
+        CHECK(rig.up.contains("X-Seen: 3\r\n") && rig.up.contains("Content-Length: 5\r\n") && rig.up.endsWith("abcde"));
+
+        // respond: answered without the server; a mock.
+        s.stages = int(EditStage::Request);
+        s.script = R"JS(function handler(e) {
+            return { action: "respond", response: { status: 200, headers: [["Content-Type", "application/json"]], body: "{\"mock\":true}" } };
+        })JS";
+        ed.setRules({s});
+        StreamRig mock(&ed);
+        mock.stream->feed(CaptureDir::Up, get);
+        CHECK(waitFor([&] { return !mock.down.isEmpty(); }));
+        CHECK(mock.up.isEmpty() && mock.down.startsWith("HTTP/1.1 200 OK\r\n") && mock.down.endsWith("{\"mock\":true}")
+              && mock.down.contains("Content-Length: 13\r\n"));
+
+        // null drops; an error, a bad result or a loop pass unchanged.
+        const struct { const char *script; bool dropped; } cases[] = {
+            {"function handler(e) { return null; }", false},   // null passes
+            {"function handler(e) { return { action: 'drop' }; }", true},
+            {"function handler(e) { throw new Error('boom'); }", false},
+            {"function handler(e) { return { action: 'nope' }; }", false},
+            {"function handler(e) { while (true) {} }", false},
+        };
+        for (const auto &c : cases) {
+            s.script = QString::fromLatin1(c.script);
+            s.dropStatus = 451;
+            s.dropMode = DropMode::Respond;
+            ed.setRules({s});
+            StreamRig one(&ed);
+            one.stream->feed(CaptureDir::Up, get);
+            CHECK(waitFor([&] { return !one.up.isEmpty() || !one.down.isEmpty(); }, 6000));
+            CHECK(c.dropped ? (one.up.isEmpty() && one.down.startsWith("HTTP/1.1 451")) : one.up == get);
+        }
+    }
+
+    // Breakpoints: the request is held, what follows waits behind it, and
+    // the edited version goes on.
+    {
+        ed.setRules({editRule(EditAction::Breakpoint, int(EditStage::Request), "*/b")});
+        StreamRig rig(&ed);
+        rig.stream->feed(CaptureDir::Up, post + get);
+        CHECK(rig.up.isEmpty() && rig.stream->holding(CaptureDir::Up));
+        QList<EditItem> held = ed.pending();
+        CHECK(held.size() == 1 && held[0].method == "POST" && held[0].body == "hello" && held[0].url == "https://example.com/b");
+        EditResult r;
+        r.kind = EditResult::Replace;
+        r.item = held[0];
+        QString err;
+        CHECK(r.item.setHeadText("PUT /b2 HTTP/1.1\nHost: example.com\nX-Edited: yes", &err));
+        r.item.body = "edited body";
+        bool resumed = false;
+        rig.stream->onResumed = [&] { resumed = true; };
+        ed.resolve(held[0].id, r);
+        CHECK(waitFor([&] { return resumed; }));
+        CHECK(rig.up == "PUT /b2 HTTP/1.1\r\nHost: example.com\r\nX-Edited: yes\r\nContent-Length: 11\r\n\r\nedited body" + get);
+        CHECK(!rig.stream->holding(CaptureDir::Up) && ed.pending().isEmpty());
+        // A held message whose connection goes away is forgotten.
+        auto *gone = new StreamRig(&ed);
+        gone->stream->feed(CaptureDir::Up, post);
+        CHECK(ed.pending().size() == 1);
+        delete gone;
+        CHECK(waitFor([&] { return ed.pending().isEmpty(); }));
+        // Pass all.
+        StreamRig two(&ed);
+        two.stream->feed(CaptureDir::Up, post);
+        ed.resolveAll(EditResult::Pass);
+        CHECK(waitFor([&] { return !two.up.isEmpty(); }) && two.up == post);
+    }
+
+    // WebSocket: the upgrade (offered compression removed), then messages.
+    {
+        EditRule s = editRule(EditAction::Script, int(EditStage::WsSend) | int(EditStage::WsReceive), "wss://example.com/ws*");
+        s.script = R"JS(function handler(e) {
+            var m = e.message;
+            if (e.stage === "ws_receive" && m.data === "drop me") return { action: "drop" };
+            if (m.type === "text") return { action: "replace", message: { data: m.data.toUpperCase() } };
+            return null;
+        })JS";
+        ed.setRules({s});
+        StreamRig rig(&ed);
+        const QByteArray upgrade = "GET /ws HTTP/1.1\r\nHost: example.com\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n"
+                                   "Sec-WebSocket-Key: x\r\nSec-WebSocket-Extensions: permessage-deflate\r\n\r\n";
+        rig.stream->feed(CaptureDir::Up, upgrade);
+        CHECK(rig.up.startsWith("GET /ws HTTP/1.1\r\n") && !rig.up.contains("Sec-WebSocket-Extensions"));
+        const QByteArray switching = "HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n\r\n";
+        rig.stream->feed(CaptureDir::Down, switching + trafficstream::wsFrame(1, "hello", false));
+        CHECK(waitFor([&] { return rig.down.size() > switching.size(); }));
+        int op = 0;
+        CHECK(rig.down.startsWith(switching) && unmaskFrame(rig.down.mid(switching.size()), &op) == "HELLO" && op == 1);
+        // A masked, fragmented client message with a ping between its parts.
+        rig.up.clear();
+        QByteArray part1 = trafficstream::wsFrame(1, "ab", true);
+        part1[0] = char(quint8(part1[0]) & 0x7f);   // not FIN
+        QByteArray part2 = trafficstream::wsFrame(0, "cd", true);
+        const QByteArray ping = trafficstream::wsFrame(9, "p", true);
+        rig.feedSlowly(CaptureDir::Up, part1 + ping + part2);
+        CHECK(waitFor([&] { return rig.up.size() > ping.size(); }));
+        CHECK(rig.up.startsWith(ping));
+        const QByteArray msg = rig.up.mid(ping.size());
+        CHECK((quint8(msg[1]) & 0x80) && unmaskFrame(msg, &op) == "ABCD" && op == 1);   // masked again
+        // Binary passes unchanged; a dropped message is left out.
+        rig.down.clear();
+        const QByteArray binary = trafficstream::wsFrame(2, QByteArray("\x01\x02", 2), false);
+        rig.stream->feed(CaptureDir::Down, trafficstream::wsFrame(1, "drop me", false) + binary);
+        CHECK(waitFor([&] { return !rig.down.isEmpty(); }) && rig.down == binary);
+        // With no rule for its URL, WebSocket traffic passes untouched.
+        StreamRig plain(&ed);
+        const QByteArray other = QByteArray(upgrade).replace("/ws", "/other");
+        plain.stream->feed(CaptureDir::Up, other);
+        plain.stream->feed(CaptureDir::Down, switching + trafficstream::wsFrame(1, "hello", false));
+        CHECK(plain.up == other && plain.down == switching + trafficstream::wsFrame(1, "hello", false));
+    }
+
+    // The head text of the breakpoint editor.
+    {
+        EditItem resp;
+        resp.stage = EditStage::Response;
+        QString err;
+        CHECK(resp.setHeadText("HTTP/1.1 302 Found\nLocation: /x\n", &err) && resp.status == 302 && resp.reason == "Found"
+              && resp.header("location") == "/x");
+        CHECK(!resp.setHeadText("HTTP/1.1 abc\n", &err));
+        CHECK(!resp.setHeadText("HTTP/1.1 200 OK\nno colon here", &err));
+        CHECK(resp.headText() == "HTTP/1.1 302 Found\nLocation: /x");
+    }
+
+    // Rules: first match, sources, applications, methods and URL patterns.
+    {
+        EditRule pass = editRule(EditAction::Pass, int(EditStage::Request), "*.example.com/static/*");
+        EditRule post2 = editRule(EditAction::Drop, int(EditStage::Request), "*.example.com/*");
+        post2.methods = "POST; put";
+        post2.applications = "app.exe";
+        post2.gateway = false;
+        ed.setRules({pass, post2});
+        const auto m = [&](TrafficEditor::Source src, const char *app, const char *method, const char *url) {
+            auto r = ed.match(src, EditStage::Request, app, QString(), method, url);
+            return r ? int(r->action) : -1;
+        };
+        CHECK(m(TrafficEditor::Source::Local, "app.exe", "POST", "https://www.example.com/static/x") == int(EditAction::Pass));
+        CHECK(m(TrafficEditor::Source::Local, "app.exe", "PUT", "https://www.example.com/api") == int(EditAction::Drop));
+        CHECK(m(TrafficEditor::Source::Local, "app.exe", "GET", "https://www.example.com/api") == -1);
+        CHECK(m(TrafficEditor::Source::Local, "other.exe", "POST", "https://www.example.com/api") == -1);
+        CHECK(m(TrafficEditor::Source::Gateway, "app.exe", "POST", "https://www.example.com/api") == -1);
+        CHECK(m(TrafficEditor::Source::Local, "app.exe", "POST", "https://example.org/api") == -1);
+        CHECK(!ed.match(TrafficEditor::Source::Local, EditStage::Response, "app.exe", QString(), "POST", "https://www.example.com/api"));
+        CHECK(ed.mayAct(TrafficEditor::Source::Local, int(EditStage::Request), "app.exe", QString(), "https://www.example.com/api"));
+        CHECK(!ed.mayAct(TrafficEditor::Source::Local, int(EditStage::Response), "app.exe", QString(), "https://www.example.com/api"));
+    }
+    ed.setRules({});
+
+    // The rules survive saving and loading, the action above all.
+    {
+        const QList<EditRule> before = TrafficEditor::loadRules();
+        QList<EditRule> rules;
+        for (EditAction a : {EditAction::Pass, EditAction::Drop, EditAction::Breakpoint, EditAction::Script}) {
+            EditRule r = editRule(a, int(EditStage::Response) | int(EditStage::WsSend), "*/x");
+            r.name = EditRulesNameFor(a);
+            r.script = "function handler(e) { return null; }";
+            r.dropMode = DropMode::Close;
+            r.dropStatus = 451;
+            rules << r;
+        }
+        TrafficEditor::saveRules(rules);
+        const QList<EditRule> back = TrafficEditor::loadRules();
+        CHECK(back.size() == 4);
+        for (int i = 0; i < qMin(4, int(back.size())); ++i) {
+            CHECK(back[i].action == rules[i].action);
+            CHECK(back[i].name == rules[i].name && back[i].stages == rules[i].stages && back[i].urls == "*/x");
+            CHECK(back[i].script == rules[i].script && back[i].dropMode == DropMode::Close && back[i].dropStatus == 451);
+        }
+        TrafficEditor::saveRules(before);
+
+        // Export and import: the same rules come back from the JSON file.
+        rules[1].enabled = false;
+        rules[2].local = false;
+        rules[3].applications = "chrome.exe; curl.exe";
+        rules[3].methods = "GET,POST";
+        QList<EditRule> imported;
+        QString error;
+        CHECK(TrafficEditor::rulesFromJson(TrafficEditor::rulesToJson(rules), &imported, &error));
+        CHECK(imported.size() == 4);
+        for (int i = 0; i < qMin(4, int(imported.size())); ++i) {
+            const EditRule &a = rules[i], &b = imported[i];
+            CHECK(a.name == b.name && a.enabled == b.enabled && a.local == b.local && a.gateway == b.gateway);
+            CHECK(a.applications == b.applications && a.urls == b.urls && a.methods == b.methods);
+            CHECK(a.stages == b.stages && a.action == b.action && a.dropMode == b.dropMode && a.dropStatus == b.dropStatus);
+            CHECK(a.scriptLanguage == b.scriptLanguage && a.script == b.script);
+        }
+        CHECK(TrafficEditor::rulesToJson(rules).contains("\"ws_send\""));
+        // Other files are refused with a reason; the rules are left alone.
+        imported = rules;
+        CHECK(!TrafficEditor::rulesFromJson("{\"rules\": []}", &imported, &error) && !error.isEmpty());
+        CHECK(!TrafficEditor::rulesFromJson("not json", &imported, &error) && !error.isEmpty());
+        CHECK(!TrafficEditor::rulesFromJson("{\"format\":\"winroute-modify-rules\",\"version\":2,\"rules\":[]}",
+                                            &imported, &error));
+        CHECK(imported.size() == 4);
+    }
+
+    // Block QUIC: on by default, in force while this computer's connections
+    // are captured with decryption or modify on, for the captured programs.
+    {
+        Capture cap;
+        TrafficEditor e;
+        cap.setEditor(&e);
+        CHECK(cap.blockQuic() && !cap.blocksQuic());
+        cap.setEnabled(true);
+        CHECK(!cap.blocksQuic());   // capturing only
+        cap.setDecrypt(Capture::Source::Local, true);
+        CHECK(cap.blocksQuic());
+        cap.setBlockQuic(false);
+        CHECK(!cap.blocksQuic());
+        cap.setBlockQuic(true);
+        cap.setDecrypt(Capture::Source::Local, false);
+        e.setEnabled(TrafficEditor::Source::Local, true);
+        CHECK(cap.blocksQuic());
+        CaptureFilter f;
+        f.mode = CaptureFilter::Only;
+        CaptureRule cr;
+        cr.applications = "chrome.exe";
+        f.rules << cr;
+        cap.setFilter(f);
+        CHECK(cap.shouldBlockQuic("chrome.exe", "C:\\x\\chrome.exe", "yanlei.org", QHostAddress("104.26.4.60")));
+        CHECK(!cap.shouldBlockQuic("other.exe", "C:\\x\\other.exe", "yanlei.org", QHostAddress("104.26.4.60")));
+        cap.setSourceEnabled(Capture::Source::Local, false);
+        CHECK(!cap.blocksQuic());
+    }
+
+    // Loopback: off by default; in force while the option is on and this
+    // computer's connections are captured, and the interceptor is told each
+    // time that changes. The capture filter picks the programs and ports.
+    {
+        Capture cap;
+        QList<bool> told;
+        QObject::connect(&cap, &Capture::loopbackChanged, [&](bool on) { told << on; });
+        CHECK(!cap.loopback() && !cap.interceptsLoopback());
+        cap.setLoopback(true);
+        CHECK(!cap.interceptsLoopback() && told.isEmpty());   // not capturing
+        cap.setEnabled(true);
+        CHECK(cap.interceptsLoopback() && told == QList<bool>{true});
+        CHECK(cap.shouldCaptureLoopback("node.exe", "C:\\x\\node.exe", QHostAddress("127.0.0.1"), 3000));
+        CaptureFilter f;
+        f.mode = CaptureFilter::Only;
+        CaptureRule cr;
+        cr.applications = "node.exe";
+        cr.ports = "3000";
+        f.rules << cr;
+        cap.setFilter(f);
+        CHECK(cap.shouldCaptureLoopback("node.exe", "C:\\x\\node.exe", QHostAddress("127.0.0.1"), 3000));
+        CHECK(!cap.shouldCaptureLoopback("node.exe", "C:\\x\\node.exe", QHostAddress("127.0.0.1"), 5432));
+        CHECK(!cap.shouldCaptureLoopback("other.exe", "C:\\x\\other.exe", QHostAddress("127.0.0.1"), 3000));
+        cap.setSourceEnabled(Capture::Source::Local, false);
+        CHECK(!cap.interceptsLoopback() && told == (QList<bool>{true, false}));
+        CHECK(!cap.shouldCaptureLoopback("node.exe", "C:\\x\\node.exe", QHostAddress("127.0.0.1"), 3000));
+        cap.setSourceEnabled(Capture::Source::Local, true);
+        cap.setLoopback(false);
+        CHECK(!cap.interceptsLoopback() && told == (QList<bool>{true, false, true, false}));
+    }
+
+    // The listener of a local port, which tells WinRoute's own listeners and
+    // ports nobody listens on from loopback servers worth capturing.
+    {
+        QTcpServer server;
+        CHECK(server.listen(QHostAddress::LocalHost, 0));
+        CHECK(procinfo::tcpListenerPid(QHostAddress::LocalHost, server.serverPort()) == quint32(QCoreApplication::applicationPid()));
+        const quint16 port = server.serverPort();
+        server.close();
+        CHECK(procinfo::tcpListenerPid(QHostAddress::LocalHost, port) == 0);
+    }
+}
+
+// A tiny HTTP/1.1 origin: answers each request with its path and the value of
+// its X-Added header ("<path>|<x-added>"), and counts the requests it saw.
+class HttpOrigin : public QTcpServer {
+public:
+    int requests = 0;
+    HttpOrigin()
+    {
+        listen(QHostAddress::LocalHost);
+        connect(this, &QTcpServer::newConnection, this, [this] {
+            while (QTcpSocket *c = nextPendingConnection()) {
+                auto *buf = new QByteArray;
+                connect(c, &QTcpSocket::readyRead, c, [this, c, buf] {
+                    *buf += c->readAll();
+                    for (;;) {
+                        const qsizetype end = buf->indexOf("\r\n\r\n");
+                        if (end < 0)
+                            return;
+                        const QByteArray head = buf->left(end);
+                        buf->remove(0, end + 4);
+                        ++requests;
+                        const QList<QByteArray> lines = head.split('\n');
+                        const QByteArray path = lines.value(0).split(' ').value(1);
+                        QByteArray added;
+                        for (const QByteArray &l : lines)
+                            if (l.toLower().startsWith("x-added:"))
+                                added = l.mid(8).trimmed();
+                        const QByteArray body = path + '|' + added;
+                        c->write("HTTP/1.1 200 OK\r\nContent-Length: " + QByteArray::number(body.size()) + "\r\n\r\n" + body);
+                    }
+                });
+                connect(c, &QTcpSocket::disconnected, c, [c, buf] {
+                    delete buf;
+                    c->deleteLater();
+                });
+            }
+        });
+    }
+};
+
+// Intercept and modify through the proxy gateway: plain HTTP in a CONNECT
+// tunnel changed by a script, an absolute-URI request dropped, and nothing
+// changed once it is turned off.
+static void testGatewayModify()
+{
+    HttpOrigin origin;
+    TrafficEditor editor;
+    Capture cap;
+    cap.setEnabled(true);
+    cap.setEditor(&editor);
+    editor.setEnabled(TrafficEditor::Source::Gateway, true);
+    ProxyGateway gw;
+    gw.setCapture(&cap);
+    ProxyGateway::Config cfg;
+    cfg.enabled = true;
+    cfg.listenAddress = QHostAddress::LocalHost;
+    cfg.httpPort = 0;
+    cfg.socksPort = 0;
+    cfg.mode = ProxyGateway::Mode::Direct;
+    QString err;
+    CHECK(gw.start(cfg, &err));
+
+    EditRule script;
+    script.name = "upper";
+    script.action = EditAction::Script;
+    script.stages = int(EditStage::Request) | int(EditStage::Response);
+    script.urls = "*/hello*";
+    script.script = R"JS(function handler(e) {
+        if (e.stage === "request")
+            return { action: "replace", request: { headers: e.request.headers.concat([["X-Added", "yes"]]) } };
+        return { action: "replace", response: { body: e.response.body.toUpperCase() } };
+    })JS";
+    EditRule drop;
+    drop.name = "block";
+    drop.action = EditAction::Drop;
+    drop.stages = int(EditStage::Request);
+    drop.urls = "*/blocked";
+    drop.dropStatus = 403;
+    editor.setRules({script, drop});
+
+    const auto readResponse = [](QTcpSocket &c, QByteArray *buf) {
+        QElapsedTimer t;
+        t.start();
+        while (t.elapsed() < 6000) {
+            QCoreApplication::processEvents(QEventLoop::AllEvents, 20);
+            *buf += c.readAll();
+            const qsizetype end = buf->indexOf("\r\n\r\n");
+            if (end >= 0) {
+                const qsizetype cl = buf->indexOf("Content-Length: ");
+                const int len = cl >= 0 ? buf->mid(cl + 16, buf->indexOf("\r\n", cl) - cl - 16).toInt() : 0;
+                if (buf->size() >= end + 4 + len) {
+                    const QByteArray r = buf->left(end + 4 + len);
+                    buf->remove(0, r.size());
+                    return r;
+                }
+            }
+        }
+        return QByteArray();
+    };
+
+    {   // CONNECT tunnel, plain HTTP inside
+        QTcpSocket c;
+        c.connectToHost(QHostAddress::LocalHost, gw.httpPort());
+        c.write(QString("CONNECT 127.0.0.1:%1 HTTP/1.1\r\nHost: x\r\n\r\n").arg(origin.serverPort()).toLatin1());
+        const QByteArray ok("HTTP/1.1 200 Connection Established\r\n\r\n");
+        QByteArray buf;
+        CHECK(readAtLeast(c, ok.size(), &buf) == ok);
+        c.write("GET /hello HTTP/1.1\r\nHost: origin\r\n\r\n");
+        const QByteArray r = readResponse(c, &buf);
+        CHECK(r.startsWith("HTTP/1.1 200 OK\r\n") && r.endsWith("\r\n\r\n/HELLO|YES"));
+        // The next request on the same connection: no rule, unchanged.
+        c.write("GET /other HTTP/1.1\r\nHost: origin\r\n\r\n");
+        CHECK(readResponse(c, &buf).endsWith("\r\n\r\n/other|"));
+    }
+    {   // absolute-URI request, dropped with 403: the origin never sees it
+        const int before = origin.requests;
+        QTcpSocket c;
+        c.connectToHost(QHostAddress::LocalHost, gw.httpPort());
+        c.write(QString("GET http://127.0.0.1:%1/blocked HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n").arg(origin.serverPort()).toLatin1());
+        QByteArray buf;
+        CHECK(readResponse(c, &buf).startsWith("HTTP/1.1 403 Forbidden\r\n"));
+        for (int i = 0; i < 10; ++i)
+            QCoreApplication::processEvents(QEventLoop::AllEvents, 20);
+        CHECK(origin.requests == before);
+    }
+    {   // turned off: as it is
+        editor.setEnabled(TrafficEditor::Source::Gateway, false);
+        QTcpSocket c;
+        c.connectToHost(QHostAddress::LocalHost, gw.httpPort());
+        c.write(QString("GET http://127.0.0.1:%1/hello HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n").arg(origin.serverPort()).toLatin1());
+        QByteArray buf;
+        CHECK(readResponse(c, &buf).endsWith("\r\n\r\n/hello|"));
+    }
+    gw.stop();
+    // The capture records what was forwarded: the changed request.
+    bool sawAdded = false;
+    QStringList acted;
+    for (const CaptureSummary &s : cap.summaries())
+        for (const EditNote &n : s.edits)
+            acted << n.rule + u':' + QString::number(int(n.outcome));
+    acted.removeDuplicates();
+    acted.sort();
+    // The Action column: the script modified the request and the response, the
+    // drop rule dropped one.
+    CHECK(acted == (QStringList{"block:" + QString::number(int(EditOutcome::Dropped)),
+                                "upper:" + QString::number(int(EditOutcome::Modified))}));
+    for (const CaptureSummary &s : cap.summaries()) {
+        const CaptureEntry e = cap.entry(s.meta.id);
+        for (const CaptureSegment &seg : e.segs)
+            sawAdded = sawAdded || (seg.dir == CaptureDir::Up && seg.data.contains("X-Added: yes"));
+    }
+    CHECK(sawAdded);
+}
+
 int main(int argc, char **argv)
 {
     QCoreApplication app(argc, argv);
@@ -2489,6 +3170,8 @@ int main(int argc, char **argv)
     testCapture();
     testCaptureDatagrams();
     testCertAuthority();
+    testTrafficStream();
+    testGatewayModify();
     std::printf("%d checks, %d failures\n", g_checks, g_failures);
     return g_failures == 0 ? 0 : 1;
 }

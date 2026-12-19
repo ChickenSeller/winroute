@@ -7,9 +7,11 @@
 #include <QMutex>
 #include <QObject>
 #include <QString>
+#include <QStringList>
 
 #include <atomic>
 
+class TrafficEditor;
 // Optional packet capture for connections that go through the local relay.
 // Off by default; when on, the relay feeds every byte of each connection's
 // application-level stream here (plaintext once Phase 2 MITM decrypts TLS).
@@ -18,6 +20,14 @@
 // Everything stays on this machine: nothing is reported or sent anywhere.
 
 enum class CaptureDir { Up, Down };   // Up: client -> server, Down: server -> client
+
+// What a modify rule did to a message of a connection.
+enum class EditOutcome { Passed, Modified, Dropped, Answered };
+struct EditNote {
+    QString rule;
+    EditOutcome outcome = EditOutcome::Passed;
+    bool operator==(const EditNote &o) const { return rule == o.rule && outcome == o.outcome; }
+};
 
 // One capture-filter rule. Match fields use WinRoute's rule syntax (semicolon
 // lists, wildcards, IP ranges, port ranges); an empty field does not constrain.
@@ -76,6 +86,7 @@ struct CaptureEntry {
     bool synthesized = false;  // a DNS answer WinRoute made itself (resolve through proxy)
     QString proto;           // "HTTP", "TLS", "TCP" (guessed from the first bytes); "DNS", "UDP"
     QString flowKey;         // datagram flows: the key datagram() groups them by
+    QList<EditNote> edits;   // what modify rules did to it, each once, in order
 };
 
 // Compact row for the list view; no payload copy.
@@ -88,6 +99,7 @@ struct CaptureSummary {
     bool decrypted = false;
     bool synthesized = false;
     QString proto;
+    QList<EditNote> edits;
 };
 
 class Capture : public QObject {
@@ -114,6 +126,35 @@ public:
     void setDecrypt(Source source, bool on);
     bool decrypt(Source source) const;
 
+    // Block QUIC: while this computer's connections are captured with HTTPS
+    // decryption or modify on, the captured programs' UDP to port 443 (QUIC,
+    // HTTP/3) is dropped, so browsers fall back to TCP, which can be decrypted.
+    // The option is on by default; thread-safe.
+    void setBlockQuic(bool on) { m_blockQuic = on; }
+    bool blockQuic() const { return m_blockQuic; }
+    // Whether QUIC is being blocked now (the option, and the conditions above).
+    bool blocksQuic() const;
+    // Whether this program's UDP to port 443 of that host is to be dropped now.
+    bool shouldBlockQuic(const QString &appName, const QString &appPath, const QString &host, const QHostAddress &ip) const;
+
+    // Loopback: this computer's connections to itself (127.0.0.1, ::1), which
+    // are otherwise never intercepted, are captured (and so may be decrypted
+    // and modified) while the option is on and this computer's connections
+    // are captured, for the programs and ports the capture filter takes. Off
+    // by default; thread-safe. loopbackChanged() tells the interceptor when
+    // loopback interception starts or stops.
+    void setLoopback(bool on);
+    bool loopback() const { return m_loopback; }
+    bool interceptsLoopback() const { return m_loopbackActive; }
+    // Whether a program's connection to this loopback address and port is to
+    // be captured now (the filter's host name test sees no name).
+    bool shouldCaptureLoopback(const QString &appName, const QString &appPath, const QHostAddress &ip,
+                               quint16 port) const;
+
+    // Intercept and modify, for the connections captured. Set once at startup.
+    void setEditor(TrafficEditor *editor) { m_editor = editor; }
+    TrafficEditor *editor() const { return m_editor; }
+
     // Per-connection and total byte caps (thread-safe). 0 = unlimited.
     void setLimits(qint64 perConn, qint64 total);
 
@@ -128,6 +169,8 @@ public:
     void note(const CaptureMeta &meta);
     void append(quint64 id, CaptureDir dir, const QByteArray &bytes, qint64 tsMs, bool decrypted = false);
     void finish(quint64 id, qint64 tsMs);
+    // A modify rule acted on a message of the connection (thread-safe).
+    void noteEdit(quint64 id, const QString &rule, EditOutcome outcome);
 
     // Records one datagram of a UDP flow, from any thread. Datagrams are grouped
     // into one entry per (process, local endpoint, remote endpoint, protocol);
@@ -170,14 +213,20 @@ public:
 
 signals:
     void changed();   // a connection was added or finished, or the store was cleared
+    void loopbackChanged(bool on);   // interceptsLoopback() changed (any thread)
 
 private:
-    void evictLocked();   // drop oldest entries while over the total or count cap
+    void evictLocked();
+    void updateLoopback();   // drop oldest entries while over the total or count cap
 
     mutable QMutex m_mutex;
     std::atomic<bool> m_enabled{false};   // read without the lock for a cheap off-path
     std::atomic<bool> m_decryptLocal{false};     // HTTPS decryption (MITM), Source::Local
     std::atomic<bool> m_decryptGateway{false};   // ... and Source::Gateway
+    TrafficEditor *m_editor = nullptr;
+    std::atomic<bool> m_blockQuic{true};
+    std::atomic<bool> m_loopback{false};
+    std::atomic<bool> m_loopbackActive{false};
     std::atomic<bool> m_local{true};      // Source::Local
     std::atomic<bool> m_gateway{true};    // Source::Gateway
     qint64 m_perConn = 8LL * 1024 * 1024;

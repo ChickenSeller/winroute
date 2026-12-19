@@ -1,6 +1,101 @@
 <?xml version='1.0' encoding='utf-8'?>
 <TS version="2.1" language="ja">
   <context>
+    <name>BreakpointWindow</name>
+    <message>
+      <source>Breakpoints</source>
+      <translation>ブレークポイント</translation>
+    </message>
+    <message>
+      <source>Time</source>
+      <translation>時刻</translation>
+    </message>
+    <message>
+      <source>Stage</source>
+      <translation>対象</translation>
+    </message>
+    <message>
+      <source>Application</source>
+      <translation>アプリケーション</translation>
+    </message>
+    <message>
+      <source>Message</source>
+      <translation>メッセージ</translation>
+    </message>
+    <message>
+      <source>Start line and headers:</source>
+      <translation>開始行とヘッダー：</translation>
+    </message>
+    <message>
+      <source>Body:</source>
+      <translation>本文：</translation>
+    </message>
+    <message>
+      <source>Text message</source>
+      <translation>テキストメッセージ</translation>
+    </message>
+    <message>
+      <source>Binary message</source>
+      <translation>バイナリメッセージ</translation>
+    </message>
+    <message>
+      <source>Text (UTF-8)</source>
+      <translation>テキスト（UTF-8）</translation>
+    </message>
+    <message>
+      <source>Hex</source>
+      <translation>16 進数</translation>
+    </message>
+    <message>
+      <source>&amp;Send Edited</source>
+      <translation>編集した内容を送信(&amp;S)</translation>
+    </message>
+    <message>
+      <source>Send the message as edited (Ctrl+Enter). Content-Length is set for the body.</source>
+      <translation>編集した内容で送信します（Ctrl+Enter）。Content-Length は本文に合わせて設定されます。</translation>
+    </message>
+    <message>
+      <source>Send &amp;Unchanged</source>
+      <translation>そのまま送信(&amp;U)</translation>
+    </message>
+    <message>
+      <source>&amp;Drop</source>
+      <translation>破棄(&amp;D)</translation>
+    </message>
+    <message>
+      <source>Drop the message, as the rule's drop setting says</source>
+      <translation>ルールの破棄設定に従ってこのメッセージを破棄します</translation>
+    </message>
+    <message>
+      <source>Send &amp;All Unchanged</source>
+      <translation>すべてそのまま送信(&amp;A)</translation>
+    </message>
+    <message>
+      <source>Rule: %1</source>
+      <translation>ルール：%1</translation>
+    </message>
+    <message>
+      <source>No message is held. Messages a breakpoint rule matches appear here.</source>
+      <translation>保留中のメッセージはありません。ブレークポイントのルールに一致したメッセージがここに表示されます。</translation>
+    </message>
+    <message>
+      <source>Breakpoints (%1)</source>
+      <translation>ブレークポイント (%1)</translation>
+    </message>
+    <message>
+      <source>The body is not valid hex.</source>
+      <translation>本文は有効な 16 進数ではありません。</translation>
+    </message>
+    <message>
+      <source>The body is not valid UTF-8 text; showing it as text may change it. Show it anyway?</source>
+      <translation>本文は有効な UTF-8 テキストではないため、テキストとして表示すると内容が変わる可能性があります。表示しますか？</translation>
+    </message>
+    <message>
+      <source>Passes unchanged in %1 s</source>
+      <translation>%1 秒後にそのまま通します</translation>
+    </message>
+  </context>
+  <context>
     <name>CaptureModel</name>
     <message>
       <source>Truncated</source>
@@ -21,6 +116,32 @@
     <message>
       <source>Decrypted from HTTPS</source>
       <translation>HTTPS から復号</translation>
+    </message>
+    <message>
+      <source>Pass (no rule matched)</source>
+      <translation>通過（ルールに一致せず）</translation>
+    </message>
+    <message>
+      <source>Pass</source>
+      <translation>通過</translation>
+    </message>
+    <message>
+      <source>Modified</source>
+      <translation>書き換え</translation>
+    </message>
+    <message>
+      <source>Dropped</source>
+      <translation>破棄</translation>
+    </message>
+    <message>
+      <source>Scripted</source>
+      <translation>スクリプト</translation>
+    </message>
+    <message>
+      <source>What modify rules did on this connection:
+%1</source>
+      <translation>この接続に対する書き換えルールの操作：
+%1</translation>
     </message>
     <message>
       <source>WinRoute answered this query with a placeholder address; the proxy resolves the real name</source>
@@ -49,6 +170,10 @@
     <message>
       <source>Time</source>
       <translation>時刻</translation>
+    </message>
+    <message>
+      <source>Action</source>
+      <translation>アクション</translation>
     </message>
     <message>
       <source>Status</source>
@@ -144,10 +269,6 @@
     <message>
       <source>Decrypt HTTPS:</source>
       <translation>HTTPS を復号：</translation>
-    </message>
-    <message>
-      <source>Decrypt captured HTTPS (port 443) connections with WinRoute's root certificate. Capture must be started as well.</source>
-      <translation>WinRoute のルート証明書でキャプチャした HTTPS(ポート 443)接続を復号します。キャプチャも開始する必要があります。</translation>
     </message>
     <message>
       <source>Decrypt the HTTPS connections of this computer's programs. This computer must trust WinRoute's root certificate.</source>
@@ -294,6 +415,50 @@ SHA-256：%1</translation>
 %1</translation>
     </message>
     <message>
+      <source>Decrypt captured HTTPS connections, on any port, with WinRoute's root certificate. Capture must be started as well.</source>
+      <translation>キャプチャした HTTPS 接続を WinRoute のルート証明書で復号します（ポートは問いません）。キャプチャも開始する必要があります。</translation>
+    </message>
+    <message>
+      <source>Modify:</source>
+      <translation>書き換え：</translation>
+    </message>
+    <message>
+      <source>Intercept and modify HTTP and WebSocket messages of the captured connections by the modify rules. HTTPS needs "Decrypt HTTPS" as well.</source>
+      <translation>書き換えルールに従って、キャプチャ対象の接続の HTTP と WebSocket メッセージを傍受・書き換えます。HTTPS には「HTTPS を復号」も必要です。</translation>
+    </message>
+    <message>
+      <source>Apply the modify rules to this computer's connections</source>
+      <translation>このコンピューターの接続に書き換えルールを適用します</translation>
+    </message>
+    <message>
+      <source>Apply the modify rules to the connections other devices make through the proxy gateway</source>
+      <translation>他の端末がプロキシゲートウェイ経由で行う接続に書き換えルールを適用します</translation>
+    </message>
+    <message>
+      <source>Modify Rules...</source>
+      <translation>書き換えルール...</translation>
+    </message>
+    <message>
+      <source>Breakpoints</source>
+      <translation>ブレークポイント</translation>
+    </message>
+    <message>
+      <source>Block QUIC</source>
+      <translation>QUIC をブロック</translation>
+    </message>
+    <message>
+      <source>While "Decrypt HTTPS" or "Modify" is on for this computer, block the captured programs' QUIC (HTTP/3, UDP port 443), so browsers fall back to TCP, which can be decrypted and modified. Without this, a browser may reach sites such as those behind Cloudflare over QUIC, unseen.</source>
+      <translation>このコンピューターで「HTTPS を復号」または「書き換え」がオンの間、キャプチャ対象のプログラムの QUIC（HTTP/3、UDP 443 番ポート）をブロックし、復号・書き換えできる TCP にブラウザーを切り替えさせます。オフの場合、Cloudflare などのサイトにはブラウザーが QUIC で接続し、見えないことがあります。</translation>
+    </message>
+    <message>
+      <source>Loopback (127.0.0.1)</source>
+      <translation>ループバック（127.0.0.1）</translation>
+    </message>
+    <message>
+      <source>Also capture this computer's connections to itself (127.0.0.1, ::1), so they can be decrypted and modified too, while "This computer" is captured. Only the programs and ports the capture filter takes; with no filter, every program's local connections go through WinRoute, so set a filter. Connections to WinRoute itself and to the profile's proxies are not captured.</source>
+      <translation>「このコンピューター」をキャプチャしている間、このコンピューター自身への接続（127.0.0.1、::1）もキャプチャし、復号や書き換えの対象にします。キャプチャのフィルターで選んだプログラムとポートだけが対象です。フィルターがないと、すべてのプログラムのローカル接続が WinRoute を経由するので、フィルターを設定してください。WinRoute 自身やプロファイルのプロキシへの接続はキャプチャしません。</translation>
+    </message>
+    <message>
       <source>The proxy gateway is not enabled</source>
       <translation>プロキシゲートウェイが有効になっていません</translation>
     </message>
@@ -422,6 +587,10 @@ Continue?</source>
     <message>
       <source>PCAPNG, for Wireshark (*.pcapng);;HAR, HTTP exchanges (*.har)</source>
       <translation>PCAPNG、Wireshark 用 (*.pcapng);;HAR、HTTP のやり取り (*.har)</translation>
+    </message>
+    <message>
+      <source>Breakpoints (%1)</source>
+      <translation>ブレークポイント (%1)</translation>
     </message>
     <message>
       <source>Only the %1 selected connection(s) (otherwise all %2)</source>
@@ -743,6 +912,289 @@ Continue?</source>
     </message>
   </context>
   <context>
+    <name>EditRulesDialog</name>
+    <message>
+      <source>Pass unchanged</source>
+      <translation>そのまま通す</translation>
+    </message>
+    <message>
+      <source>Drop</source>
+      <translation>破棄</translation>
+    </message>
+    <message>
+      <source>Breakpoint</source>
+      <translation>ブレークポイント</translation>
+    </message>
+    <message>
+      <source>Script</source>
+      <translation>スクリプト</translation>
+    </message>
+    <message>
+      <source>Modify Rules</source>
+      <translation>書き換えルール</translation>
+    </message>
+    <message>
+      <source>HTTP requests and responses and WebSocket messages of the captured connections are matched against these rules from the top; the first match decides. HTTPS needs "Decrypt HTTPS". Messages no rule matches pass unchanged.</source>
+      <translation>キャプチャ対象の接続の HTTP リクエスト・レスポンスと WebSocket メッセージを、これらのルールと上から順に照合し、最初に一致したルールで決まります。HTTPS には「HTTPS を復号」が必要です。どのルールにも一致しないメッセージはそのまま通ります。</translation>
+    </message>
+    <message>
+      <source>Name</source>
+      <translation>名前</translation>
+    </message>
+    <message>
+      <source>Stages</source>
+      <translation>対象</translation>
+    </message>
+    <message>
+      <source>URLs</source>
+      <translation>URL</translation>
+    </message>
+    <message>
+      <source>Action</source>
+      <translation>アクション</translation>
+    </message>
+    <message>
+      <source>&amp;Add...</source>
+      <translation>追加(&amp;A)...</translation>
+    </message>
+    <message>
+      <source>&amp;Edit...</source>
+      <translation>編集(&amp;E)...</translation>
+    </message>
+    <message>
+      <source>C&amp;lone</source>
+      <translation>複製(&amp;L)</translation>
+    </message>
+    <message>
+      <source>&amp;Remove</source>
+      <translation>削除(&amp;R)</translation>
+    </message>
+    <message>
+      <source>Move up</source>
+      <translation>上へ移動</translation>
+    </message>
+    <message>
+      <source>Move down</source>
+      <translation>下へ移動</translation>
+    </message>
+    <message>
+      <source>&amp;Import...</source>
+      <translation>インポート(&amp;I)...</translation>
+    </message>
+    <message>
+      <source>E&amp;xport...</source>
+      <translation>エクスポート(&amp;X)...</translation>
+    </message>
+    <message>
+      <source>Add rules from a JSON file exported by WinRoute.</source>
+      <translation>WinRoute でエクスポートした JSON ファイルからルールを追加します。</translation>
+    </message>
+    <message>
+      <source>Save the rules to a JSON file, to keep or share them. With some rules selected, you can export just those.</source>
+      <translation>ルールを JSON ファイルに保存し、保管や共有に使います。複数のルールを選択していれば、選択したものだけをエクスポートできます。</translation>
+    </message>
+    <message>
+      <source>Put the rules in force now, to try them, without saving them. OK saves them; Cancel goes back to the saved rules.</source>
+      <translation>これらのルールをすぐに適用して試します（保存はしません）。「OK」で保存し、「キャンセル」で保存済みのルールに戻します。</translation>
+    </message>
+    <message>
+      <source>Any</source>
+      <translation>すべて</translation>
+    </message>
+    <message>
+      <source>New</source>
+      <translation>新規</translation>
+    </message>
+    <message>
+      <source> (copy)</source>
+      <translation>（コピー）</translation>
+    </message>
+    <message>
+      <source>Export Modify Rules</source>
+      <translation>書き換えルールのエクスポート</translation>
+    </message>
+    <message>
+      <source>Export the %1 selected rules, or all %2?</source>
+      <translation>選択した %1 件のルールと、全 %2 件のどちらをエクスポートしますか？</translation>
+    </message>
+    <message>
+      <source>Export the selected rule "%1", or all %2 rules?</source>
+      <translation>選択したルール「%1」と、全 %2 件のルールのどちらをエクスポートしますか？</translation>
+    </message>
+    <message>
+      <source>Selected (%1)</source>
+      <translation>選択分（%1）</translation>
+    </message>
+    <message>
+      <source>All (%1)</source>
+      <translation>すべて（%1）</translation>
+    </message>
+    <message>
+      <source>Modify rules (*.json);;All files (*)</source>
+      <translation>書き換えルール (*.json);;すべてのファイル (*)</translation>
+    </message>
+    <message>
+      <source>Could not write the file:
+%1</source>
+      <translation>ファイルを書き込めませんでした：
+%1</translation>
+    </message>
+    <message>
+      <source>Import Modify Rules</source>
+      <translation>書き換えルールのインポート</translation>
+    </message>
+    <message>
+      <source>Could not read the file:
+%1</source>
+      <translation>ファイルを読み込めませんでした：
+%1</translation>
+    </message>
+    <message>
+      <source>The file has no rules.</source>
+      <translation>ファイルにルールがありません。</translation>
+    </message>
+    <message>
+      <source>The file has %1 rules. Add them after the current %2 rules, or replace the current rules?</source>
+      <translation>ファイルには %1 件のルールがあります。現在の %2 件のルールの後に追加しますか、それとも現在のルールを置き換えますか？</translation>
+    </message>
+    <message>
+      <source>Add</source>
+      <translation>追加</translation>
+    </message>
+    <message>
+      <source>Replace</source>
+      <translation>置き換え</translation>
+    </message>
+    <message>
+      <source>Modify Rule</source>
+      <translation>書き換えルール</translation>
+    </message>
+    <message>
+      <source>Matches</source>
+      <translation>照合</translation>
+    </message>
+    <message>
+      <source>Name:</source>
+      <translation>名前：</translation>
+    </message>
+    <message>
+      <source>This computer</source>
+      <translation>このコンピューター</translation>
+    </message>
+    <message>
+      <source>Proxy gateway</source>
+      <translation>プロキシゲートウェイ</translation>
+    </message>
+    <message>
+      <source>Source:</source>
+      <translation>送信元：</translation>
+    </message>
+    <message>
+      <source>Any program; or such as chrome.exe; *\steam\*</source>
+      <translation>任意のプログラム。例：chrome.exe; *\steam\*</translation>
+    </message>
+    <message>
+      <source>Applications:</source>
+      <translation>アプリケーション:</translation>
+    </message>
+    <message>
+      <source>Any URL; or such as *.example.com/api/*; wss://chat.example.com/*</source>
+      <translation>任意の URL。例：*.example.com/api/*; wss://chat.example.com/*</translation>
+    </message>
+    <message>
+      <source>Wildcards (* and ?), several separated by ";". A pattern without "://" matches the URL without its scheme. WebSocket messages match their ws:// or wss:// URL as well as the http(s) one.</source>
+      <translation>ワイルドカード（* と ?）が使え、複数は ";" で区切ります。"://" を含まないパターンはスキームを除いた URL に一致します。WebSocket メッセージは ws:// または wss:// の URL にも http(s) の URL にも一致します。</translation>
+    </message>
+    <message>
+      <source>URLs:</source>
+      <translation>URL：</translation>
+    </message>
+    <message>
+      <source>Any method; or such as GET; POST</source>
+      <translation>任意のメソッド。例：GET; POST</translation>
+    </message>
+    <message>
+      <source>Methods:</source>
+      <translation>メソッド：</translation>
+    </message>
+    <message>
+      <source>Stages:</source>
+      <translation>対象：</translation>
+    </message>
+    <message>
+      <source>Action:</source>
+      <translation>アクション：</translation>
+    </message>
+    <message>
+      <source>Answer with status</source>
+      <translation>ステータスで応答</translation>
+    </message>
+    <message>
+      <source>Close the connection</source>
+      <translation>接続を切断</translation>
+    </message>
+    <message>
+      <source>When dropped:</source>
+      <translation>破棄時：</translation>
+    </message>
+    <message>
+      <source>A dropped request is not sent to the server; a dropped response is replaced; a dropped WebSocket message is left out. This applies to drops by a breakpoint or a script as well.</source>
+      <translation>破棄したリクエストはサーバーに送られず、破棄したレスポンスは置き換えられ、破棄した WebSocket メッセージは省かれます。ブレークポイントやスクリプトによる破棄も同様です。</translation>
+    </message>
+    <message>
+      <source>Insert Template</source>
+      <translation>テンプレートを挿入</translation>
+    </message>
+    <message>
+      <source>Check</source>
+      <translation>チェック</translation>
+    </message>
+    <message>
+      <source>Language:</source>
+      <translation>言語：</translation>
+    </message>
+    <message>
+      <source>function handler(event, context) { ... }  ("Insert Template" for a start)</source>
+      <translation>function handler(event, context) { ... }（まず「テンプレートを挿入」できます）</translation>
+    </message>
+    <message>
+      <source>The script's handler(event, context) gets each message as plain data and returns what to do: null to pass it on, {action: "drop"}, {action: "replace", ...} or {action: "respond", ...}. It has %1 seconds per message.</source>
+      <translation>スクリプトの handler(event, context) は各メッセージを純粋なデータとして受け取り、処理方法を返します：null でそのまま通し、または {action: "drop"}、{action: "replace", ...}、{action: "respond", ...}。1 メッセージあたり %1 秒までです。</translation>
+    </message>
+    <message>
+      <source>Put the rule in force now as it stands, to try it on live traffic, without saving it or closing (Ctrl+S). Edit and apply again as often as needed; OK keeps it, Cancel takes it back.</source>
+      <translation>現在の内容ですぐに適用し、実際の通信で試します。保存もせず、ウィンドウも閉じません（Ctrl+S）。何度でも編集して適用し直せます。「OK」で確定、「キャンセル」で元に戻します。</translation>
+    </message>
+    <message>
+      <source>Replace the current script with the template?</source>
+      <translation>現在のスクリプトをテンプレートで置き換えますか？</translation>
+    </message>
+    <message>
+      <source>The script is fine.</source>
+      <translation>スクリプトに問題はありません。</translation>
+    </message>
+    <message>
+      <source>The script has an error:
+
+%1</source>
+      <translation>スクリプトにエラーがあります：
+
+%1</translation>
+    </message>
+    <message>
+      <source>Choose at least one stage.</source>
+      <translation>少なくとも 1 つの対象を選択してください。</translation>
+    </message>
+    <message>
+      <source>Choose at least one source.</source>
+      <translation>少なくとも 1 つの送信元を選択してください。</translation>
+    </message>
+    <message>
+      <source>Applied at %1, not saved yet</source>
+      <translation>%1 に適用しました（未保存）</translation>
+    </message>
+  </context>
+  <context>
     <name>EncryptionDialog</name>
     <message>
       <source>Profile Passwords Encryption</source>
@@ -958,12 +1410,24 @@ Continue?</source>
       <translation>UDP フィルタリングを更新できません：%1</translation>
     </message>
     <message>
+      <source>Cannot update loopback capture: %1</source>
+      <translation>ループバックのキャプチャを更新できません：%1</translation>
+    </message>
+    <message>
       <source>unknown</source>
       <translation>不明</translation>
     </message>
     <message>
       <source>%1 - %2 error : unknown fake DNS address, the name was resolved before WinRoute started</source>
       <translation>%1 - %2 エラー：不明な仮想 DNS アドレスです。この名前は WinRoute の起動前に解決されました</translation>
+    </message>
+    <message>
+      <source>Loopback</source>
+      <translation>ループバック</translation>
+    </message>
+    <message>
+      <source>%1 - %2 loopback connection captured</source>
+      <translation>%1 - %2 ループバック接続をキャプチャ</translation>
     </message>
     <message>
       <source>%1 - %2 matching %3 rule : blocked</source>
@@ -996,6 +1460,10 @@ Continue?</source>
     <message>
       <source>DNS: %1 asked %2 for %3 (%4), direct</source>
       <translation>DNS：%1 が %2 に %3（%4）を問い合わせ、直接</translation>
+    </message>
+    <message>
+      <source>%1 - %2 QUIC blocked while HTTPS is decrypted or modified, so the program uses TCP</source>
+      <translation>%1 - %2 HTTPS の復号または書き換え中のため QUIC をブロックしました。プログラムは TCP を使います</translation>
     </message>
     <message>
       <source>%1 - UDP socket is not tunnelled, filtering disabled</source>
@@ -1040,6 +1508,10 @@ Continue?</source>
     <message>
       <source>WinDivert could not open the network layer (error %1). Administrator rights are required.</source>
       <translation>WinDivert はネットワーク層を開けませんでした（エラー %1）。管理者権限が必要です。</translation>
+    </message>
+    <message>
+      <source>WinDivert could not divert loopback traffic (error %1)</source>
+      <translation>WinDivert でループバック通信を転送できませんでした（エラー %1）</translation>
     </message>
     <message>
       <source>%1 (PID %2) is the proxy server at %3; its connections go directly to prevent a connection loop</source>
@@ -3884,10 +4356,204 @@ Click to show or hide this line</source>
     </message>
   </context>
   <context>
+    <name>TrafficEditor</name>
+    <message>
+      <source>The first line is missing.</source>
+      <translation>1 行目がありません。</translation>
+    </message>
+    <message>
+      <source>The request line must read "METHOD target HTTP/1.1".</source>
+      <translation>リクエスト行は "メソッド 対象 HTTP/1.1" の形式にしてください。</translation>
+    </message>
+    <message>
+      <source>The status line must read "HTTP/1.1 200 OK".</source>
+      <translation>ステータス行は "HTTP/1.1 200 OK" の形式にしてください。</translation>
+    </message>
+    <message>
+      <source>Line %1 is not a header ("Name: value").</source>
+      <translation>%1 行目はヘッダー（"名前: 値"）ではありません。</translation>
+    </message>
+    <message>
+      <source>Request</source>
+      <translation>リクエスト</translation>
+    </message>
+    <message>
+      <source>Response</source>
+      <translation>レスポンス</translation>
+    </message>
+    <message>
+      <source>WebSocket sent</source>
+      <translation>WebSocket 送信</translation>
+    </message>
+    <message>
+      <source>WebSocket received</source>
+      <translation>WebSocket 受信</translation>
+    </message>
+    <message>
+      <source>there is no script language "%1"</source>
+      <translation>スクリプト言語 "%1" はありません</translation>
+    </message>
+    <message>
+      <source>Modify rule %1: script error, the message passes unchanged: %2</source>
+      <translation>書き換えルール %1：スクリプトのエラーのため、メッセージをそのまま通します：%2</translation>
+    </message>
+    <message>
+      <source>Not valid JSON: %1 (at byte %2)</source>
+      <translation>有効な JSON ではありません：%1（%2 バイト目）</translation>
+    </message>
+    <message>
+      <source>This is not a WinRoute modify rules file.</source>
+      <translation>WinRoute の書き換えルールファイルではありません。</translation>
+    </message>
+    <message>
+      <source>The file was written by a newer WinRoute (format version %1).</source>
+      <translation>このファイルは新しいバージョンの WinRoute で作成されています（形式バージョン %1）。</translation>
+    </message>
+    <message>
+      <source>Breakpoint not answered in %1 seconds; the message passes unchanged</source>
+      <translation>ブレークポイントが %1 秒以内に処理されなかったため、メッセージをそのまま通しました</translation>
+    </message>
+    <message>
+      <source>"%1" must be a string</source>
+      <translation>"%1" は文字列である必要があります</translation>
+    </message>
+    <message>
+      <source>"%1" is not valid base64</source>
+      <translation>"%1" は有効な base64 ではありません</translation>
+    </message>
+    <message>
+      <source>"headers" must be a list of [name, value]</source>
+      <translation>"headers" は [名前, 値] のリストである必要があります</translation>
+    </message>
+    <message>
+      <source>invalid header "%1"</source>
+      <translation>無効なヘッダー "%1"</translation>
+    </message>
+    <message>
+      <source>"status" must be a number from 100 to 999</source>
+      <translation>"status" は 100～999 の数値である必要があります</translation>
+    </message>
+    <message>
+      <source>the result must be an object or null</source>
+      <translation>結果はオブジェクトか null である必要があります</translation>
+    </message>
+    <message>
+      <source>"respond" is for HTTP requests and responses</source>
+      <translation>"respond" は HTTP のリクエストとレスポンスにのみ使えます</translation>
+    </message>
+    <message>
+      <source>unknown action "%1"</source>
+      <translation>不明な action "%1"</translation>
+    </message>
+    <message>
+      <source>"replace" needs a "%1" object</source>
+      <translation>"replace" には "%1" オブジェクトが必要です</translation>
+    </message>
+    <message>
+      <source>"method" and "path" must be non-empty and without spaces</source>
+      <translation>"method" と "path" は空でなく、空白を含まない必要があります</translation>
+    </message>
+    <message>
+      <source>Modify rule %1 script: %2</source>
+      <translation>書き換えルール %1 のスクリプト：%2</translation>
+    </message>
+    <message>
+      <source>%1 (line %2)</source>
+      <translation>%1（%2 行目）</translation>
+    </message>
+    <message>
+      <source>The script does not define handler(event, context).</source>
+      <translation>スクリプトに handler(event, context) が定義されていません。</translation>
+    </message>
+    <message>
+      <source>the script ran too long and was stopped</source>
+      <translation>スクリプトの実行時間が長すぎるため停止しました</translation>
+    </message>
+    <message>
+      <source>the result is not JSON: %1</source>
+      <translation>結果が JSON ではありません：%1</translation>
+    </message>
+    <message>
+      <source>All stages, with the full interface</source>
+      <translation>すべての対象（インターフェースの説明付き）</translation>
+    </message>
+    <message>
+      <source>HTTP: change requests and responses</source>
+      <translation>HTTP：リクエストとレスポンスを書き換え</translation>
+    </message>
+    <message>
+      <source>HTTP: answer requests without the server (mock)</source>
+      <translation>HTTP：サーバーを介さず応答（モック）</translation>
+    </message>
+    <message>
+      <source>WebSocket: change or drop messages</source>
+      <translation>WebSocket：メッセージを書き換え・破棄</translation>
+    </message>
+  </context>
+  <context>
     <name>TrafficGraph</name>
     <message>
       <source>-%1 min</source>
       <translation>-%1 分</translation>
+    </message>
+  </context>
+  <context>
+    <name>TrafficStream</name>
+    <message>
+      <source>over %1 MB, passed on unchanged</source>
+      <translation>%1 MB を超えるため、そのまま通しました</translation>
+    </message>
+    <message>
+      <source>held at a breakpoint</source>
+      <translation>ブレークポイントで保留</translation>
+    </message>
+    <message>
+      <source>passed on unchanged</source>
+      <translation>そのまま通しました</translation>
+    </message>
+    <message>
+      <source>modified</source>
+      <translation>書き換え済み</translation>
+    </message>
+    <message>
+      <source>answered with status %1 without the server</source>
+      <translation>サーバーを介さずステータス %1 で応答</translation>
+    </message>
+    <message>
+      <source>dropped, connection closed</source>
+      <translation>破棄し、接続を切断</translation>
+    </message>
+    <message>
+      <source>dropped</source>
+      <translation>破棄</translation>
+    </message>
+    <message>
+      <source>dropped, answered with status %1</source>
+      <translation>破棄し、ステータス %1 で応答</translation>
+    </message>
+    <message>
+      <source>replaced with status %1</source>
+      <translation>ステータス %1 に置き換え</translation>
+    </message>
+    <message>
+      <source>request %1 %2</source>
+      <translation>リクエスト %1 %2</translation>
+    </message>
+    <message>
+      <source>response %1 to %2 %3</source>
+      <translation>%2 %3 へのレスポンス %1</translation>
+    </message>
+    <message>
+      <source>WebSocket message sent to %1</source>
+      <translation>%1 へ送信した WebSocket メッセージ</translation>
+    </message>
+    <message>
+      <source>WebSocket message received from %1</source>
+      <translation>%1 から受信した WebSocket メッセージ</translation>
+    </message>
+    <message>
+      <source>%1 - modify rule %2: %3 %4</source>
+      <translation>%1 - 書き換えルール %2：%3 %4</translation>
     </message>
   </context>
   <context>

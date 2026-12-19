@@ -6,6 +6,8 @@
 #include "ProxyConnector.h"
 #include "TlsMitm.h"
 #include "TlsHello.h"
+#include "TrafficEditor.h"
+#include "TrafficStream.h"
 #include "Utils.h"
 
 #include <QCoreApplication>
@@ -460,8 +462,19 @@ private:
         m_interfaceId = route.interfaceId;
         m_fallbackDirect = !route.hops.isEmpty()
                            && m_gw->config().onMissing == ProxyGateway::OnMissing::Direct;
-        m_mitm = wantsDecryption();
+        m_canDecrypt = wantsDecryption();
+        m_canEdit = wantsEditing();
         connectThrough(route.hops);
+    }
+
+    // Intercept and modify, for a connection the capture records.
+    bool wantsEditing() const
+    {
+        Capture *cap = m_gw->m_capture.load();
+        if (!cap || !cap->capturing(Capture::Source::Gateway) || !cap->editor()
+            || !cap->editor()->enabled(TrafficEditor::Source::Gateway))
+            return false;
+        return cap->shouldCapture(tagged(m_peer), QString(), m_target.host, m_target.ip, m_target.port);
     }
 
     // HTTPS decryption, as for this computer's own connections: a tunnel, to
@@ -484,7 +497,7 @@ private:
         m_directUpstream = hops.isEmpty();
         // For decryption the upstream leg is a TLS client; the proxy handshake
         // still runs in the clear on it first.
-        m_upstream = m_mitm ? new QSslSocket(this) : new QTcpSocket(this);
+        m_upstream = m_canDecrypt ? new QSslSocket(this) : new QTcpSocket(this);
         m_upstream->setSocketOption(QAbstractSocket::LowDelayOption, 1);
         auto *connector = new ProxyConnector(m_upstream, hops, m_target, m_gw->dns(), kConnectTimeoutMs, this);
         connector->setInterface(m_interfaceId);
@@ -525,8 +538,10 @@ private:
     {
         // Bytes already taken from either side cannot go through the TLS
         // engines any more: the tunnel is then passed through as it is.
-        if (m_mitm && (!leftover.isEmpty() || !m_pendingToUpstream.isEmpty()))
-            m_mitm = false;
+        // An absolute-URI request is plain HTTP from the start.
+        const bool plainHttp = m_proto == Proto::Http && !m_httpConnect;
+        if (!plainHttp && (!leftover.isEmpty() || !m_pendingToUpstream.isEmpty()))
+            m_canDecrypt = m_canEdit = false;
         ackClient();
         m_stage = Stage::Open;
 
@@ -537,10 +552,12 @@ private:
         connect(m_upstream, &QTcpSocket::errorOccurred, this, [this] { onSideClosed(m_upstream); });
 
         noteCapture();
-        if (m_mitm) {
-            // Decrypt only if the client starts TLS in the tunnel; a server
-            // that speaks first means it does not.
-            m_mitm = false;
+        if (plainHttp && m_canEdit)
+            createStream(false);
+        if (!plainHttp && (m_canDecrypt || m_canEdit)) {
+            // Decrypt (or modify) only once the client's first bytes in the
+            // tunnel show what it speaks; a server that speaks first means it
+            // is not TLS from the client.
             m_sniffing = true;
             connect(m_client, &QTcpSocket::readyRead, this, [this] { sniff(); });
             connect(m_upstream, &QTcpSocket::readyRead, this, [this] {
@@ -555,9 +572,16 @@ private:
             count(&m_received, leftover);
         }
         if (!m_pendingToUpstream.isEmpty()) {
-            m_upstream->write(m_pendingToUpstream);   // tunnelled data / rewritten request
-            count(&m_sent, m_pendingToUpstream);
+            const QByteArray pending = m_pendingToUpstream;   // tunnelled data / rewritten request
             m_pendingToUpstream.clear();
+            if (m_stream) {
+                m_stream->feed(CaptureDir::Up, pending);
+                if (m_finished)
+                    return;
+            } else {
+                m_upstream->write(pending);
+                count(&m_sent, pending);
+            }
         }
         pump(m_client, m_upstream, &m_sent);
         pump(m_upstream, m_client, &m_received);
@@ -579,15 +603,61 @@ private:
         if (!m_sniffing || m_finished)
             return;
         m_sniffing = false;
-        if (tls) {
+        if (tls && m_canDecrypt) {
             m_mitm = true;
+            if (m_canEdit)
+                createStream(true);
             startMitm();
             return;
         }
+        if (!tls && m_canEdit)
+            createStream(false);
         pump(m_client, m_upstream, &m_sent);
         pump(m_upstream, m_client, &m_received);
         if (m_upstream && m_upstream->state() != QAbstractSocket::ConnectedState)
             onSideClosed(m_upstream);
+    }
+
+    // Intercept and modify: the bytes go through a TrafficStream, which hands
+    // on what is to be forwarded.
+    void createStream(bool tls)
+    {
+        Capture *cap = m_gw->m_capture.load();
+        TrafficEditor *editor = cap ? cap->editor() : nullptr;
+        if (!editor)
+            return;
+        StreamContext c;
+        c.source = TrafficEditor::Source::Gateway;
+        c.connection = captureId();
+        c.app = tagged(m_peer);
+        c.host = m_target.host.isEmpty() ? m_target.ip.toString() : m_target.host;
+        c.port = m_target.port;
+        c.tls = tls;
+        c.capture = cap;
+        m_stream = new TrafficStream(editor, c, this);
+        m_stream->onOutput = [this](CaptureDir d, const QByteArray &bytes) {
+            QTcpSocket *to = d == CaptureDir::Up ? m_upstream.data() : m_client.data();
+            if (!to || to->state() != QAbstractSocket::ConnectedState)
+                return;
+            to->write(bytes);
+            count(d == CaptureDir::Up ? &m_sent : &m_received, bytes);
+        };
+        m_stream->onClose = [this] {
+            m_failed = true;
+            if (m_client)
+                m_client->abort();
+            if (m_upstream)
+                m_upstream->abort();
+            finish();
+        };
+        m_stream->onResumed = [this] {
+            pump(m_client, m_upstream, &m_sent);
+            pump(m_upstream, m_client, &m_received);
+            if (QPointer<QTcpSocket> side = m_closingSide) {
+                m_closingSide = nullptr;
+                onSideClosed(side);
+            }
+        };
     }
 
     // The client now starts TLS in the tunnel: present a certificate for the
@@ -679,6 +749,20 @@ private:
         // for both TLS handshakes.
         if (m_sniffing || (m_mitm && !(m_tls && m_tls->isReady())))
             return;
+        if (m_stream) {
+            // Through the stream, which writes what goes on; a side whose
+            // message is held is not read meanwhile.
+            const CaptureDir d = from == m_client ? CaptureDir::Up : CaptureDir::Down;
+            while (from->bytesAvailable() > 0 && to->bytesToWrite() < kMaxBuffered && !m_stream->holding(d)) {
+                const QByteArray chunk = from->read(kChunk);
+                if (chunk.isEmpty())
+                    break;
+                m_stream->feed(d, chunk);
+                if (m_finished || !m_stream)
+                    return;
+            }
+            return;
+        }
         while (from->bytesAvailable() > 0 && to->bytesToWrite() < kMaxBuffered) {
             const QByteArray chunk = from->read(kChunk);
             if (chunk.isEmpty())
@@ -749,6 +833,27 @@ private:
         }
         if (other) {
             pump(side, other, side == m_client ? &m_sent : &m_received);
+            if (m_finished)
+                return;
+            if (m_stream) {
+                // A held message goes on (or not) before the other side is
+                // closed; the stream calls back when it is settled.
+                const CaptureDir d = side == m_client ? CaptureDir::Up : CaptureDir::Down;
+                if (m_stream->holding(d)) {
+                    m_closingSide = side;
+                    return;
+                }
+                if (!m_eof[int(d)]) {
+                    m_eof[int(d)] = true;
+                    m_stream->eof(d);
+                    if (m_finished)
+                        return;
+                }
+                if (m_stream->hasQueued(d)) {
+                    m_closingSide = side;
+                    return;
+                }
+            }
             if (other->state() == QAbstractSocket::ConnectedState) {
                 other->disconnectFromHost();
                 if (other->state() != QAbstractSocket::UnconnectedState)
@@ -811,7 +916,12 @@ private:
     bool m_captured = false;         // recorded in the packet capture
     bool m_directUpstream = false;   // the upstream socket goes to the target itself
     bool m_mitm = false;             // HTTPS decryption of this tunnel
-    bool m_sniffing = false;         // may be decrypted; waiting for the client's first bytes
+    bool m_sniffing = false;         // may be decrypted or modified; waiting for the client's first bytes
+    bool m_canDecrypt = false;       // HTTPS decryption applies
+    bool m_canEdit = false;          // intercept and modify applies
+    QPointer<TrafficStream> m_stream;     // intercept and modify, when on
+    QPointer<QTcpSocket> m_closingSide;   // closed while the stream still held its bytes
+    bool m_eof[2] = {false, false};       // the stream was told the side ended (by CaptureDir)
     QPointer<TlsMitm> m_tls;         // its TLS handshakes
 };
 

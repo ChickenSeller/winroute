@@ -9,7 +9,7 @@
 class CaptureModel : public QAbstractTableModel {
     Q_OBJECT
 public:
-    enum Column { ColApp, ColTarget, ColProto, ColSent, ColReceived, ColTime, ColStatus, ColCount };
+    enum Column { ColApp, ColTarget, ColProto, ColSent, ColReceived, ColTime, ColModify, ColStatus, ColCount };
 
     explicit CaptureModel(Capture *capture, QObject *parent = nullptr);
 

@@ -19,6 +19,9 @@ Info lookup(quint32 pid);
 
 // Owner pid of a local TCP endpoint, via GetExtendedTcpTable. 0 if not found.
 quint32 tcpOwnerPid(const QHostAddress &localAddr, quint16 localPort);
+// Pid of the process listening on a local TCP endpoint (that address or the
+// wildcard). 0 if none.
+quint32 tcpListenerPid(const QHostAddress &localAddr, quint16 localPort);
 
 // Owner pid of a local UDP endpoint, via GetExtendedUdpTable. 0 if not found.
 quint32 udpOwnerPid(const QHostAddress &localAddr, quint16 localPort);

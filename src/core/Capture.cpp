@@ -1,6 +1,7 @@
 #include "Capture.h"
 #include "DnsMessage.h"
 #include "HttpParse.h"
+#include "TrafficEditor.h"
 #include "RuleEngine.h"
 #include "Utils.h"
 
@@ -21,6 +22,7 @@ Capture::Capture(QObject *parent) : QObject(parent) {}
 void Capture::setEnabled(bool on)
 {
     m_enabled.store(on, std::memory_order_relaxed);
+    updateLoopback();
 }
 
 bool Capture::isEnabled() const
@@ -31,6 +33,26 @@ bool Capture::isEnabled() const
 void Capture::setSourceEnabled(Source source, bool on)
 {
     (source == Source::Local ? m_local : m_gateway).store(on, std::memory_order_relaxed);
+    updateLoopback();
+}
+
+void Capture::setLoopback(bool on)
+{
+    m_loopback = on;
+    updateLoopback();
+}
+
+void Capture::updateLoopback()
+{
+    const bool now = m_loopback && capturing(Source::Local);
+    if (m_loopbackActive.exchange(now) != now)
+        emit loopbackChanged(now);
+}
+
+bool Capture::shouldCaptureLoopback(const QString &appName, const QString &appPath, const QHostAddress &ip,
+                                    quint16 port) const
+{
+    return interceptsLoopback() && shouldCapture(appName, appPath, QString(), ip, port);
 }
 
 bool Capture::sourceEnabled(Source source) const
@@ -66,6 +88,26 @@ CaptureFilter Capture::filter() const
 {
     QMutexLocker lock(&m_mutex);
     return m_filter;
+}
+
+void Capture::noteEdit(quint64 id, const QString &rule, EditOutcome outcome)
+{
+    QMutexLocker lock(&m_mutex);
+    auto it = m_entries.find(id);
+    const EditNote note{rule, outcome};
+    if (it != m_entries.end() && !it->edits.contains(note))
+        it->edits.append(note);
+}
+
+bool Capture::blocksQuic() const
+{
+    return m_blockQuic && capturing(Source::Local)
+           && (decrypt(Source::Local) || (m_editor && m_editor->enabled(TrafficEditor::Source::Local)));
+}
+
+bool Capture::shouldBlockQuic(const QString &appName, const QString &appPath, const QString &host, const QHostAddress &ip) const
+{
+    return blocksQuic() && shouldCapture(appName, appPath, host, ip, 443);
 }
 
 bool Capture::shouldCapture(const QString &appName, const QString &appPath, const QString &host,
@@ -283,6 +325,7 @@ QList<CaptureSummary> Capture::summaries() const
         s.decrypted = e.decrypted;
         s.synthesized = e.synthesized;
         s.proto = e.proto;
+        s.edits = e.edits;
         out.append(s);
     }
     return out;

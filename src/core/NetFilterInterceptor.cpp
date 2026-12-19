@@ -1,4 +1,5 @@
 #include "NetFilterInterceptor.h"
+#include "Capture.h"
 #include "CodeSignature.h"
 #include "DnsMessage.h"
 #include "FakeDns.h"
@@ -505,8 +506,11 @@ bool NetFilterInterceptor::installRules(QString *error)
     if (!add("self"))
         return false;
 
-    // 2. Loopback traffic stays local.
+    // 2. Loopback traffic stays local. While loopback is captured, its TCP
+    // goes on to the connect-request rule below.
+    const int loopbackProtocol = m_loopback ? IPPROTO_UDP : 0;
     memset(&rule, 0, sizeof(rule));
+    rule.protocol = loopbackProtocol;
     rule.ip_family = AF_INET;
     rule.remoteIpAddress[0] = 127;
     rule.remoteIpAddressMask[0] = 255;
@@ -514,6 +518,7 @@ bool NetFilterInterceptor::installRules(QString *error)
     if (!add("loopback"))
         return false;
     memset(&rule, 0, sizeof(rule));
+    rule.protocol = loopbackProtocol;
     rule.ip_family = AF_INET6;
     rule.remoteIpAddress[15] = 1;
     memset(rule.remoteIpAddressMask, 0xFF, sizeof(rule.remoteIpAddressMask));
@@ -581,12 +586,15 @@ bool NetFilterInterceptor::start(const InterceptorContext &ctx, QString *error)
         *error = QCoreApplication::translate("Interceptor", "Cannot connect to the network driver %1: %2").arg(kDriverName, nfStatusString(st));
         return false;
     }
+    m_loopback = ctx.capture && ctx.capture->interceptsLoopback();
     if (!installRules(error)) {
         m_api->free();
         g_instance = nullptr;
         return false;
     }
     m_running = true;
+    if (ctx.capture)
+        m_loopbackConn = QObject::connect(ctx.capture, &Capture::loopbackChanged, [this](bool on) { setLoopback(on); });
     // Names already in the Windows DNS client cache would be answered without a
     // DNS packet, so their IP -> host name mapping would never be learned.
     flushSystemDnsCache();
@@ -597,6 +605,7 @@ void NetFilterInterceptor::stop()
 {
     if (!m_running)
         return;
+    QObject::disconnect(m_loopbackConn);
     m_running = false;
     m_api->deleteRules();
     m_api->free();
@@ -648,15 +657,50 @@ void NetFilterInterceptor::setRules(RuleEnginePtr rules)
     m_proxyResolveCv.notify_one();
     // The set of filtered UDP depends on the mode, so re-apply the driver rules.
     if (modeChanged && m_running && m_api) {
-        m_api->deleteRules();
         QString error;
-        if (!installRules(&error))
+        if (!reinstallRules(&error))
             logError(QCoreApplication::translate("Interceptor", "Cannot update UDP filtering: %1").arg(error));
         {
             QMutexLocker lock(&m_udpMutex);
             m_udpSocks.clear();
         }
     }
+}
+
+bool NetFilterInterceptor::reinstallRules(QString *error)
+{
+    std::lock_guard<std::mutex> lock(m_installMutex);
+    m_api->deleteRules();
+    return installRules(error);
+}
+
+void NetFilterInterceptor::setLoopback(bool on)
+{
+    if (m_loopback.exchange(on) == on || !m_running || !m_api)
+        return;
+    QString error;
+    if (!reinstallRules(&error))
+        logError(QCoreApplication::translate("Interceptor", "Cannot update loopback capture: %1").arg(error));
+}
+
+bool NetFilterInterceptor::interceptLoopback(const QString &appName, const QString &appPath, const QHostAddress &dst,
+                                             quint16 dport) const
+{
+    if (!m_ctx.capture || !m_ctx.capture->shouldCaptureLoopback(appName, appPath, dst, dport))
+        return false;
+    if (dport == m_ctx.relayPort)
+        return false;
+    {
+        // A proxy of the profile on this computer is left alone.
+        QMutexLocker lock(&m_rulesMutex);
+        if (m_proxyEndpoints.contains(endpointKey(dst, dport)))
+            return false;
+    }
+    // Nothing listening: the connection is refused as usual, not accepted by
+    // the relay and then closed. WinRoute's own listeners (proxy gateway) are
+    // not captured twice.
+    const quint32 listener = procinfo::tcpListenerPid(dst, dport);
+    return listener != 0 && listener != m_selfPid;
 }
 
 RuleEnginePtr NetFilterInterceptor::rules() const
@@ -770,7 +814,8 @@ void NetFilterInterceptor::onTcpConnectRequest(ENDPOINT_ID id, PNF_TCP_CONN_INFO
     const QHostAddress dst = fromSockaddr(ci->remoteAddress, &dport);
     const QHostAddress src = fromSockaddr(ci->localAddress, &sport);
     const quint32 pid = ci->processId;
-    if (pid == m_selfPid || dst.isNull() || dst.isLoopback())
+    const bool loopback = dst.isLoopback();
+    if (pid == m_selfPid || dst.isNull() || (loopback && !m_loopback))
         return;
 
     const RuleEnginePtr engine = rules();
@@ -785,7 +830,9 @@ void NetFilterInterceptor::onTcpConnectRequest(ENDPOINT_ID id, PNF_TCP_CONN_INFO
     const bool isService = pid == 4 || pinfo.sessionId == 0;
     const bool skip = (isService && !opt.processServices)
                       || (!isService && pinfo.sessionId != m_selfSession && !opt.processOtherUsers);
-    const bool fake = FakeDns::isFake(dst);
+    if (loopback && (skip || !interceptLoopback(pinfo.name, pinfo.path, dst, dport)))
+        return;
+    const bool fake = !loopback && FakeDns::isFake(dst);
     // Unhandled processes connect directly, except to a fake-DNS address (they
     // share the system's DNS cache): that has no server behind it, so the relay
     // connects directly to the name instead.
@@ -801,7 +848,7 @@ void NetFilterInterceptor::onTcpConnectRequest(ENDPOINT_ID id, PNF_TCP_CONN_INFO
                          .arg(pinfo.name, util::formatEndpoint(dst, dport)));
             return;
         }
-    } else {
+    } else if (!loopback) {
         host = m_ctx.dnsCache->lookup(dst);
     }
 
@@ -814,14 +861,20 @@ void NetFilterInterceptor::onTcpConnectRequest(ENDPOINT_ID id, PNF_TCP_CONN_INFO
     req.port = dport;
     req.protocol = Protocol::Tcp;
     RuleMatch match;
-    if (!skip) {
+    if (loopback) {
+        // Captured loopback: through the relay, which connects to the same
+        // address directly, whatever the rules say.
+        match.ruleName = QCoreApplication::translate("Interceptor", "Loopback");
+    } else if (!skip) {
         match = engine->match(req);
         // A local proxy program's own connections must not go back into it.
         loopguard::bypass(pid, pinfo.name, engine->profile(), &match);
     }
     const QString target = host.isEmpty() ? util::formatEndpoint(dst, dport) : QString("%1:%2").arg(host).arg(dport);
 
-    switch (match.action.type) {
+    if (loopback)
+        logVerbose(QCoreApplication::translate("Interceptor", "%1 - %2 loopback connection captured").arg(pinfo.name, target));
+    else switch (match.action.type) {
     case ActionType::Block:
         ci->filteringFlag = NF_BLOCK;
         logNormal(QCoreApplication::translate("Interceptor", "%1 - %2 matching %3 rule : blocked").arg(pinfo.name, target, match.ruleName));
@@ -990,6 +1043,11 @@ void NetFilterInterceptor::onUdpSend(ENDPOINT_ID id, const unsigned char *remote
         return;
     }
 
+    // QUIC of the captured programs is blocked while HTTPS is decrypted or
+    // modified, so browsers fall back to TCP, which can be.
+    if (dport == 443 && m_ctx.capture && m_ctx.capture->blocksQuic() && blockQuic(id, dst))
+        return;
+
     // Other UDP: tunnel through SOCKS5 when the mode is on, otherwise pass through.
     bool proxyMode;
     {
@@ -1001,6 +1059,41 @@ void NetFilterInterceptor::onUdpSend(ENDPOINT_ID id, const unsigned char *remote
         return;
     }
     handleUdpProxy(id, remote, buf, len, opt, engine, dst, dport);
+}
+
+bool NetFilterInterceptor::blockQuic(ENDPOINT_ID id, const QHostAddress &dst)
+{
+    quint32 pid = 0;
+    {
+        QMutexLocker lock(&m_udpMutex);
+        UdpSock &sock = m_udpSocks[id];
+        if (sock.quic >= 0)
+            return sock.quic == 1;
+        if (sock.pid == 0) {
+            NF_UDP_CONN_INFO ci{};
+            if (m_api->getUDPConnInfo && m_api->getUDPConnInfo(id, &ci) == NF_STATUS_SUCCESS)
+                sock.pid = ci.processId;
+        }
+        pid = sock.pid;
+    }
+    bool block = false;
+    QString name, host;
+    if (pid && pid != m_selfPid) {
+        procinfo::Info pinfo = procinfo::lookup(pid);
+        pinfo.path = processPath(pid, pinfo.path);
+        name = pinfo.path.isEmpty() ? pinfo.name : QFileInfo(pinfo.path).fileName();
+        const bool fake = FakeDns::isFake(dst);
+        host = fake ? m_ctx.fakeDns->hostnameFor(dst) : m_ctx.dnsCache->lookup(dst);
+        block = m_ctx.capture->shouldBlockQuic(name, pinfo.path, host, fake ? QHostAddress() : dst);
+    }
+    {
+        QMutexLocker lock(&m_udpMutex);
+        m_udpSocks[id].quic = block ? 1 : 0;
+    }
+    if (block)
+        logNormal(QCoreApplication::translate("Interceptor", "%1 - %2 QUIC blocked while HTTPS is decrypted or modified, so the program uses TCP")
+                      .arg(name, host.isEmpty() ? util::formatEndpoint(dst, 443) : host + QStringLiteral(":443")));
+    return block;
 }
 
 void NetFilterInterceptor::handleUdpProxy(ENDPOINT_ID id, const unsigned char *remote, const char *buf, int len,

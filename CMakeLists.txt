@@ -7,7 +7,7 @@ set(CMAKE_AUTOMOC ON)
 set(CMAKE_AUTORCC ON)
 set(CMAKE_AUTOUIC ON)
 
-find_package(Qt6 REQUIRED COMPONENTS Core Gui Widgets Network LinguistTools)
+find_package(Qt6 REQUIRED COMPONENTS Core Gui Widgets Network Qml LinguistTools)
 
 # OpenSSL's libcrypto signs the local CA used for optional HTTPS decryption
 # (src/core/CertAuthority.cpp). The MinGW toolchain that ships with Qt carries
@@ -60,6 +60,10 @@ set(CORE_SOURCES
     src/core/LoopGuard.h          src/core/LoopGuard.cpp
     src/core/TlsHello.h           src/core/TlsHello.cpp
     src/core/TlsMitm.h            src/core/TlsMitm.cpp
+    src/core/TrafficEditor.h      src/core/TrafficEditor.cpp
+    src/core/ScriptBackend.h      src/core/ScriptBackend.cpp
+    src/core/JsScriptBackend.h    src/core/JsScriptBackend.cpp
+    src/core/TrafficStream.h      src/core/TrafficStream.cpp
     src/core/ProxyConnector.h     src/core/ProxyConnector.cpp
     src/core/ProxyDns.h           src/core/ProxyDns.cpp
     src/core/NetworkWatcher.h     src/core/NetworkWatcher.cpp
@@ -103,6 +107,8 @@ set(UI_SOURCES
     src/ui/ProxyCheckerDialog.h   src/ui/ProxyCheckerDialog.cpp  src/ui/ProxyCheckerDialog.ui
     src/ui/ProxyGatewayDialog.h   src/ui/ProxyGatewayDialog.cpp   src/ui/ProxyGatewayDialog.ui
     src/ui/IpBlacklistDialog.h    src/ui/IpBlacklistDialog.cpp
+    src/ui/EditRulesDialog.h      src/ui/EditRulesDialog.cpp
+    src/ui/BreakpointWindow.h     src/ui/BreakpointWindow.cpp
     src/ui/Icons.h                src/ui/Icons.cpp
     src/ui/Language.h             src/ui/Language.cpp
     src/ui/Updater.h              src/ui/Updater.cpp
@@ -142,7 +148,7 @@ set(TS_FILES
 add_library(winroute_core STATIC ${CORE_SOURCES})
 target_include_directories(winroute_core PUBLIC src ${NETFILTER_SDK_DIR}/wfp/include ${NETFILTER_SDK_DIR}/include ${WINDIVERT_DIR}/include)
 target_compile_definitions(winroute_core PUBLIC UNICODE _UNICODE WIN32_LEAN_AND_MEAN NOMINMAX _WIN32_WINNT=0x0A00)
-target_link_libraries(winroute_core PUBLIC Qt6::Core Qt6::Network OpenSSL::Crypto ws2_32 iphlpapi psapi advapi32 shell32 crypt32 version fwpuclnt)
+target_link_libraries(winroute_core PUBLIC Qt6::Core Qt6::Network Qt6::Qml OpenSSL::Crypto ws2_32 iphlpapi psapi advapi32 shell32 crypt32 version fwpuclnt)
 target_link_libraries(winroute_core PRIVATE yaml-cpp::yaml-cpp)
 
 option(WINROUTE_BUILD_GUI "Build the WinRoute application" ON)
@@ -230,7 +236,10 @@ if(WINDEPLOYQT_EXECUTABLE AND ISCC_EXECUTABLE)
                 ${WINDIVERT_DIR}/x64/WinDivert.dll ${WINDIVERT_DIR}/x64/WinDivert64.sys ${INSTALLER_STAGE}
         ${STAGE_DRIVER_COMMANDS}
         COMMAND ${CMAKE_COMMAND} -E copy ${OPENSSL_RUNTIME_DLLS} ${INSTALLER_STAGE}
+        # Qt Qml is there for its JavaScript engine (modify scripts) only: no
+        # Qt Quick, QML imports or QML tooling.
         COMMAND ${WINDEPLOYQT_EXECUTABLE} --release --no-translations --no-system-d3d-compiler --no-opengl-sw
+                --no-quick-import --skip-plugin-types qmltooling
                 ${INSTALLER_STAGE}/WinRoute.exe
         COMMAND ${ISCC_EXECUTABLE} /Q /DAppVersion=${PROJECT_VERSION}
                 /DStageDir=${INSTALLER_STAGE} /DOutputDir=${CMAKE_BINARY_DIR}

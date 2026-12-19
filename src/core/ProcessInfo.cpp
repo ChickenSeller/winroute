@@ -72,7 +72,7 @@ Info lookup(quint32 pid)
     return info;
 }
 
-quint32 tcpOwnerPid(const QHostAddress &localAddr, quint16 localPort)
+static quint32 tcpTablePid(const QHostAddress &localAddr, quint16 localPort, bool listener)
 {
     const bool v6 = localAddr.protocol() == QAbstractSocket::IPv6Protocol;
     const ULONG af = v6 ? AF_INET6 : AF_INET;
@@ -95,7 +95,7 @@ quint32 tcpOwnerPid(const QHostAddress &localAddr, quint16 localPort)
         const DWORD addrN = htonl(localAddr.toIPv4Address());
         for (DWORD i = 0; i < t->dwNumEntries; ++i) {
             const auto &r = t->table[i];
-            if (u_short(r.dwLocalPort) != portN || r.dwState == MIB_TCP_STATE_LISTEN)
+            if (u_short(r.dwLocalPort) != portN || (r.dwState == MIB_TCP_STATE_LISTEN) != listener)
                 continue;
             if (r.dwLocalAddr == addrN)
                 return r.dwOwningPid;
@@ -108,7 +108,7 @@ quint32 tcpOwnerPid(const QHostAddress &localAddr, quint16 localPort)
         static const UCHAR zero[16] = {};
         for (DWORD i = 0; i < t->dwNumEntries; ++i) {
             const auto &r = t->table[i];
-            if (u_short(r.dwLocalPort) != portN || r.dwState == MIB_TCP_STATE_LISTEN)
+            if (u_short(r.dwLocalPort) != portN || (r.dwState == MIB_TCP_STATE_LISTEN) != listener)
                 continue;
             if (memcmp(r.ucLocalAddr, &a, 16) == 0)
                 return r.dwOwningPid;
@@ -117,6 +117,16 @@ quint32 tcpOwnerPid(const QHostAddress &localAddr, quint16 localPort)
         }
     }
     return wildcardMatch;
+}
+
+quint32 tcpOwnerPid(const QHostAddress &localAddr, quint16 localPort)
+{
+    return tcpTablePid(localAddr, localPort, false);
+}
+
+quint32 tcpListenerPid(const QHostAddress &localAddr, quint16 localPort)
+{
+    return tcpTablePid(localAddr, localPort, true);
 }
 
 quint32 udpOwnerPid(const QHostAddress &localAddr, quint16 localPort)

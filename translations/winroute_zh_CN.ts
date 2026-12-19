@@ -1,6 +1,101 @@
 <?xml version='1.0' encoding='utf-8'?>
 <TS version="2.1" language="zh_CN">
   <context>
+    <name>BreakpointWindow</name>
+    <message>
+      <source>Breakpoints</source>
+      <translation>断点</translation>
+    </message>
+    <message>
+      <source>Time</source>
+      <translation>时间</translation>
+    </message>
+    <message>
+      <source>Stage</source>
+      <translation>阶段</translation>
+    </message>
+    <message>
+      <source>Application</source>
+      <translation>应用程序</translation>
+    </message>
+    <message>
+      <source>Message</source>
+      <translation>消息</translation>
+    </message>
+    <message>
+      <source>Start line and headers:</source>
+      <translation>起始行和头部：</translation>
+    </message>
+    <message>
+      <source>Body:</source>
+      <translation>正文：</translation>
+    </message>
+    <message>
+      <source>Text message</source>
+      <translation>文本消息</translation>
+    </message>
+    <message>
+      <source>Binary message</source>
+      <translation>二进制消息</translation>
+    </message>
+    <message>
+      <source>Text (UTF-8)</source>
+      <translation>文本（UTF-8）</translation>
+    </message>
+    <message>
+      <source>Hex</source>
+      <translation>十六进制</translation>
+    </message>
+    <message>
+      <source>&amp;Send Edited</source>
+      <translation>发送修改后的内容(&amp;S)</translation>
+    </message>
+    <message>
+      <source>Send the message as edited (Ctrl+Enter). Content-Length is set for the body.</source>
+      <translation>按修改后的内容发送（Ctrl+Enter），Content-Length 会按正文自动设置。</translation>
+    </message>
+    <message>
+      <source>Send &amp;Unchanged</source>
+      <translation>原样放行(&amp;U)</translation>
+    </message>
+    <message>
+      <source>&amp;Drop</source>
+      <translation>丢弃(&amp;D)</translation>
+    </message>
+    <message>
+      <source>Drop the message, as the rule's drop setting says</source>
+      <translation>按规则的丢弃设置丢弃此消息</translation>
+    </message>
+    <message>
+      <source>Send &amp;All Unchanged</source>
+      <translation>全部原样放行(&amp;A)</translation>
+    </message>
+    <message>
+      <source>Rule: %1</source>
+      <translation>规则：%1</translation>
+    </message>
+    <message>
+      <source>No message is held. Messages a breakpoint rule matches appear here.</source>
+      <translation>没有挂起的消息。命中断点规则的消息会显示在这里。</translation>
+    </message>
+    <message>
+      <source>Breakpoints (%1)</source>
+      <translation>断点 (%1)</translation>
+    </message>
+    <message>
+      <source>The body is not valid hex.</source>
+      <translation>正文不是有效的十六进制。</translation>
+    </message>
+    <message>
+      <source>The body is not valid UTF-8 text; showing it as text may change it. Show it anyway?</source>
+      <translation>正文不是有效的 UTF-8 文本，以文本显示可能会改变其内容。仍要显示吗？</translation>
+    </message>
+    <message>
+      <source>Passes unchanged in %1 s</source>
+      <translation>%1 秒后原样放行</translation>
+    </message>
+  </context>
+  <context>
     <name>CaptureModel</name>
     <message>
       <source>Truncated</source>
@@ -21,6 +116,32 @@
     <message>
       <source>Decrypted from HTTPS</source>
       <translation>由 HTTPS 解密</translation>
+    </message>
+    <message>
+      <source>Pass (no rule matched)</source>
+      <translation>通过（未命中规则）</translation>
+    </message>
+    <message>
+      <source>Pass</source>
+      <translation>通过</translation>
+    </message>
+    <message>
+      <source>Modified</source>
+      <translation>修改</translation>
+    </message>
+    <message>
+      <source>Dropped</source>
+      <translation>丢弃</translation>
+    </message>
+    <message>
+      <source>Scripted</source>
+      <translation>脚本</translation>
+    </message>
+    <message>
+      <source>What modify rules did on this connection:
+%1</source>
+      <translation>改包规则对此连接的操作：
+%1</translation>
     </message>
     <message>
       <source>WinRoute answered this query with a placeholder address; the proxy resolves the real name</source>
@@ -49,6 +170,10 @@
     <message>
       <source>Time</source>
       <translation>时间</translation>
+    </message>
+    <message>
+      <source>Action</source>
+      <translation>操作</translation>
     </message>
     <message>
       <source>Status</source>
@@ -144,10 +269,6 @@
     <message>
       <source>Decrypt HTTPS:</source>
       <translation>解密 HTTPS：</translation>
-    </message>
-    <message>
-      <source>Decrypt captured HTTPS (port 443) connections with WinRoute's root certificate. Capture must be started as well.</source>
-      <translation>用 WinRoute 的根证书解密抓取到的 HTTPS(443 端口)连接。还需先开始抓包。</translation>
     </message>
     <message>
       <source>Decrypt the HTTPS connections of this computer's programs. This computer must trust WinRoute's root certificate.</source>
@@ -294,6 +415,50 @@ SHA-256：%1</translation>
 %1</translation>
     </message>
     <message>
+      <source>Decrypt captured HTTPS connections, on any port, with WinRoute's root certificate. Capture must be started as well.</source>
+      <translation>使用 WinRoute 根证书解密抓取到的 HTTPS 连接（不限端口）。须同时开始抓包。</translation>
+    </message>
+    <message>
+      <source>Modify:</source>
+      <translation>改包：</translation>
+    </message>
+    <message>
+      <source>Intercept and modify HTTP and WebSocket messages of the captured connections by the modify rules. HTTPS needs "Decrypt HTTPS" as well.</source>
+      <translation>按改包规则拦截并修改抓包范围内连接的 HTTP 和 WebSocket 消息。HTTPS 还须开启“解密 HTTPS”。</translation>
+    </message>
+    <message>
+      <source>Apply the modify rules to this computer's connections</source>
+      <translation>对本机程序的连接应用改包规则</translation>
+    </message>
+    <message>
+      <source>Apply the modify rules to the connections other devices make through the proxy gateway</source>
+      <translation>对其他设备经代理网关建立的连接应用改包规则</translation>
+    </message>
+    <message>
+      <source>Modify Rules...</source>
+      <translation>改包规则...</translation>
+    </message>
+    <message>
+      <source>Breakpoints</source>
+      <translation>断点</translation>
+    </message>
+    <message>
+      <source>Block QUIC</source>
+      <translation>阻止 QUIC</translation>
+    </message>
+    <message>
+      <source>While "Decrypt HTTPS" or "Modify" is on for this computer, block the captured programs' QUIC (HTTP/3, UDP port 443), so browsers fall back to TCP, which can be decrypted and modified. Without this, a browser may reach sites such as those behind Cloudflare over QUIC, unseen.</source>
+      <translation>本机开启“解密 HTTPS”或“改包”时，阻止抓包范围内程序的 QUIC（HTTP/3，UDP 443 端口），使浏览器改用可被解密和修改的 TCP。不开启时，浏览器访问 Cloudflare 等网站可能走 QUIC，无法被看到。</translation>
+    </message>
+    <message>
+      <source>Loopback (127.0.0.1)</source>
+      <translation>本机回环（127.0.0.1）</translation>
+    </message>
+    <message>
+      <source>Also capture this computer's connections to itself (127.0.0.1, ::1), so they can be decrypted and modified too, while "This computer" is captured. Only the programs and ports the capture filter takes; with no filter, every program's local connections go through WinRoute, so set a filter. Connections to WinRoute itself and to the profile's proxies are not captured.</source>
+      <translation>在抓取「本机」时，也抓取本机连到自身的连接（127.0.0.1、::1），这些连接同样可以解密和改包。只抓取过滤条件所选的程序和端口；不设过滤时，所有程序的本机连接都会经过 WinRoute，所以请设置过滤。连到 WinRoute 自身和配置文件中代理服务器的连接不会被抓取。</translation>
+    </message>
+    <message>
       <source>The proxy gateway is not enabled</source>
       <translation>代理网关未启用</translation>
     </message>
@@ -422,6 +587,10 @@ Continue?</source>
     <message>
       <source>PCAPNG, for Wireshark (*.pcapng);;HAR, HTTP exchanges (*.har)</source>
       <translation>PCAPNG，供 Wireshark (*.pcapng);;HAR，HTTP 交互 (*.har)</translation>
+    </message>
+    <message>
+      <source>Breakpoints (%1)</source>
+      <translation>断点 (%1)</translation>
     </message>
     <message>
       <source>Only the %1 selected connection(s) (otherwise all %2)</source>
@@ -743,6 +912,289 @@ Continue?</source>
     </message>
   </context>
   <context>
+    <name>EditRulesDialog</name>
+    <message>
+      <source>Pass unchanged</source>
+      <translation>原样通过</translation>
+    </message>
+    <message>
+      <source>Drop</source>
+      <translation>丢弃</translation>
+    </message>
+    <message>
+      <source>Breakpoint</source>
+      <translation>断点</translation>
+    </message>
+    <message>
+      <source>Script</source>
+      <translation>脚本</translation>
+    </message>
+    <message>
+      <source>Modify Rules</source>
+      <translation>改包规则</translation>
+    </message>
+    <message>
+      <source>HTTP requests and responses and WebSocket messages of the captured connections are matched against these rules from the top; the first match decides. HTTPS needs "Decrypt HTTPS". Messages no rule matches pass unchanged.</source>
+      <translation>抓包范围内连接的 HTTP 请求、响应和 WebSocket 消息从上到下与这些规则匹配，由第一条匹配的规则决定。HTTPS 须开启“解密 HTTPS”。不匹配任何规则的消息原样通过。</translation>
+    </message>
+    <message>
+      <source>Name</source>
+      <translation>名称</translation>
+    </message>
+    <message>
+      <source>Stages</source>
+      <translation>阶段</translation>
+    </message>
+    <message>
+      <source>URLs</source>
+      <translation>URL</translation>
+    </message>
+    <message>
+      <source>Action</source>
+      <translation>操作</translation>
+    </message>
+    <message>
+      <source>&amp;Add...</source>
+      <translation>添加(&amp;A)...</translation>
+    </message>
+    <message>
+      <source>&amp;Edit...</source>
+      <translation>编辑(&amp;E)...</translation>
+    </message>
+    <message>
+      <source>C&amp;lone</source>
+      <translation>复制(&amp;L)</translation>
+    </message>
+    <message>
+      <source>&amp;Remove</source>
+      <translation>删除(&amp;R)</translation>
+    </message>
+    <message>
+      <source>Move up</source>
+      <translation>上移</translation>
+    </message>
+    <message>
+      <source>Move down</source>
+      <translation>下移</translation>
+    </message>
+    <message>
+      <source>&amp;Import...</source>
+      <translation>导入(&amp;I)...</translation>
+    </message>
+    <message>
+      <source>E&amp;xport...</source>
+      <translation>导出(&amp;X)...</translation>
+    </message>
+    <message>
+      <source>Add rules from a JSON file exported by WinRoute.</source>
+      <translation>从 WinRoute 导出的 JSON 文件添加规则。</translation>
+    </message>
+    <message>
+      <source>Save the rules to a JSON file, to keep or share them. With some rules selected, you can export just those.</source>
+      <translation>把规则保存到 JSON 文件，用于备份或分享。选中多条规则时，可以只导出选中的。</translation>
+    </message>
+    <message>
+      <source>Put the rules in force now, to try them, without saving them. OK saves them; Cancel goes back to the saved rules.</source>
+      <translation>立即让这些规则生效以便试用，但不保存。点“确定”保存，点“取消”恢复为已保存的规则。</translation>
+    </message>
+    <message>
+      <source>Any</source>
+      <translation>任意</translation>
+    </message>
+    <message>
+      <source>New</source>
+      <translation>新规则</translation>
+    </message>
+    <message>
+      <source> (copy)</source>
+      <translation>（副本）</translation>
+    </message>
+    <message>
+      <source>Export Modify Rules</source>
+      <translation>导出改包规则</translation>
+    </message>
+    <message>
+      <source>Export the %1 selected rules, or all %2?</source>
+      <translation>导出选中的 %1 条规则，还是全部 %2 条？</translation>
+    </message>
+    <message>
+      <source>Export the selected rule "%1", or all %2 rules?</source>
+      <translation>导出选中的规则“%1”，还是全部 %2 条规则？</translation>
+    </message>
+    <message>
+      <source>Selected (%1)</source>
+      <translation>选中的（%1）</translation>
+    </message>
+    <message>
+      <source>All (%1)</source>
+      <translation>全部（%1）</translation>
+    </message>
+    <message>
+      <source>Modify rules (*.json);;All files (*)</source>
+      <translation>改包规则 (*.json);;所有文件 (*)</translation>
+    </message>
+    <message>
+      <source>Could not write the file:
+%1</source>
+      <translation>无法写入文件：
+%1</translation>
+    </message>
+    <message>
+      <source>Import Modify Rules</source>
+      <translation>导入改包规则</translation>
+    </message>
+    <message>
+      <source>Could not read the file:
+%1</source>
+      <translation>无法读取文件：
+%1</translation>
+    </message>
+    <message>
+      <source>The file has no rules.</source>
+      <translation>文件里没有规则。</translation>
+    </message>
+    <message>
+      <source>The file has %1 rules. Add them after the current %2 rules, or replace the current rules?</source>
+      <translation>文件中有 %1 条规则。添加到现有 %2 条规则之后，还是替换现有规则？</translation>
+    </message>
+    <message>
+      <source>Add</source>
+      <translation>添加</translation>
+    </message>
+    <message>
+      <source>Replace</source>
+      <translation>替换</translation>
+    </message>
+    <message>
+      <source>Modify Rule</source>
+      <translation>改包规则</translation>
+    </message>
+    <message>
+      <source>Matches</source>
+      <translation>匹配</translation>
+    </message>
+    <message>
+      <source>Name:</source>
+      <translation>名称：</translation>
+    </message>
+    <message>
+      <source>This computer</source>
+      <translation>本机</translation>
+    </message>
+    <message>
+      <source>Proxy gateway</source>
+      <translation>代理网关</translation>
+    </message>
+    <message>
+      <source>Source:</source>
+      <translation>来源：</translation>
+    </message>
+    <message>
+      <source>Any program; or such as chrome.exe; *\steam\*</source>
+      <translation>任意程序；或如 chrome.exe; *\steam\*</translation>
+    </message>
+    <message>
+      <source>Applications:</source>
+      <translation>应用程序:</translation>
+    </message>
+    <message>
+      <source>Any URL; or such as *.example.com/api/*; wss://chat.example.com/*</source>
+      <translation>任意 URL；或如 *.example.com/api/*; wss://chat.example.com/*</translation>
+    </message>
+    <message>
+      <source>Wildcards (* and ?), several separated by ";". A pattern without "://" matches the URL without its scheme. WebSocket messages match their ws:// or wss:// URL as well as the http(s) one.</source>
+      <translation>支持通配符（* 和 ?），多个用 ";" 分隔。不含 "://" 的模式匹配去掉协议头的 URL。WebSocket 消息既匹配 ws:// 或 wss:// 形式的 URL，也匹配 http(s) 形式。</translation>
+    </message>
+    <message>
+      <source>URLs:</source>
+      <translation>URL：</translation>
+    </message>
+    <message>
+      <source>Any method; or such as GET; POST</source>
+      <translation>任意方法；或如 GET; POST</translation>
+    </message>
+    <message>
+      <source>Methods:</source>
+      <translation>方法：</translation>
+    </message>
+    <message>
+      <source>Stages:</source>
+      <translation>阶段：</translation>
+    </message>
+    <message>
+      <source>Action:</source>
+      <translation>操作：</translation>
+    </message>
+    <message>
+      <source>Answer with status</source>
+      <translation>返回状态码</translation>
+    </message>
+    <message>
+      <source>Close the connection</source>
+      <translation>断开连接</translation>
+    </message>
+    <message>
+      <source>When dropped:</source>
+      <translation>丢弃时：</translation>
+    </message>
+    <message>
+      <source>A dropped request is not sent to the server; a dropped response is replaced; a dropped WebSocket message is left out. This applies to drops by a breakpoint or a script as well.</source>
+      <translation>被丢弃的请求不会发往服务器；被丢弃的响应会被替换；被丢弃的 WebSocket 消息直接略去。断点或脚本中的丢弃同样按此处理。</translation>
+    </message>
+    <message>
+      <source>Insert Template</source>
+      <translation>插入模板</translation>
+    </message>
+    <message>
+      <source>Check</source>
+      <translation>检测</translation>
+    </message>
+    <message>
+      <source>Language:</source>
+      <translation>语言：</translation>
+    </message>
+    <message>
+      <source>function handler(event, context) { ... }  ("Insert Template" for a start)</source>
+      <translation>function handler(event, context) { ... }（可先“插入模板”）</translation>
+    </message>
+    <message>
+      <source>The script's handler(event, context) gets each message as plain data and returns what to do: null to pass it on, {action: "drop"}, {action: "replace", ...} or {action: "respond", ...}. It has %1 seconds per message.</source>
+      <translation>脚本的 handler(event, context) 以纯数据形式接收每条消息，并返回处理方式：null 表示原样放行，或 {action: "drop"}、{action: "replace", ...}、{action: "respond", ...}。每条消息限时 %1 秒。</translation>
+    </message>
+    <message>
+      <source>Put the rule in force now as it stands, to try it on live traffic, without saving it or closing (Ctrl+S). Edit and apply again as often as needed; OK keeps it, Cancel takes it back.</source>
+      <translation>按当前内容立即生效，用实际流量试用，不保存也不关闭窗口（Ctrl+S）。可以反复修改并再次应用；点“确定”保留，点“取消”撤回。</translation>
+    </message>
+    <message>
+      <source>Replace the current script with the template?</source>
+      <translation>用模板替换当前脚本吗？</translation>
+    </message>
+    <message>
+      <source>The script is fine.</source>
+      <translation>脚本没有问题。</translation>
+    </message>
+    <message>
+      <source>The script has an error:
+
+%1</source>
+      <translation>脚本有错误：
+
+%1</translation>
+    </message>
+    <message>
+      <source>Choose at least one stage.</source>
+      <translation>请至少选择一个阶段。</translation>
+    </message>
+    <message>
+      <source>Choose at least one source.</source>
+      <translation>请至少选择一个来源。</translation>
+    </message>
+    <message>
+      <source>Applied at %1, not saved yet</source>
+      <translation>已于 %1 应用，尚未保存</translation>
+    </message>
+  </context>
+  <context>
     <name>EncryptionDialog</name>
     <message>
       <source>Profile Passwords Encryption</source>
@@ -958,12 +1410,24 @@ Continue?</source>
       <translation>无法更新 UDP 过滤：%1</translation>
     </message>
     <message>
+      <source>Cannot update loopback capture: %1</source>
+      <translation>无法更新本机回环抓包：%1</translation>
+    </message>
+    <message>
       <source>unknown</source>
       <translation>未知</translation>
     </message>
     <message>
       <source>%1 - %2 error : unknown fake DNS address, the name was resolved before WinRoute started</source>
       <translation>%1 - %2 错误：未知的虚拟 DNS 地址，该域名是在 WinRoute 启动前解析的</translation>
+    </message>
+    <message>
+      <source>Loopback</source>
+      <translation>本机回环</translation>
+    </message>
+    <message>
+      <source>%1 - %2 loopback connection captured</source>
+      <translation>%1 - %2 本机回环连接已抓取</translation>
     </message>
     <message>
       <source>%1 - %2 matching %3 rule : blocked</source>
@@ -996,6 +1460,10 @@ Continue?</source>
     <message>
       <source>DNS: %1 asked %2 for %3 (%4), direct</source>
       <translation>DNS：%1 向 %2 查询 %3（%4），直连</translation>
+    </message>
+    <message>
+      <source>%1 - %2 QUIC blocked while HTTPS is decrypted or modified, so the program uses TCP</source>
+      <translation>%1 - %2 解密或改包期间已阻止 QUIC，程序将改用 TCP</translation>
     </message>
     <message>
       <source>%1 - UDP socket is not tunnelled, filtering disabled</source>
@@ -1040,6 +1508,10 @@ Continue?</source>
     <message>
       <source>WinDivert could not open the network layer (error %1). Administrator rights are required.</source>
       <translation>WinDivert 无法打开网络层（错误 %1）。需要管理员权限。</translation>
+    </message>
+    <message>
+      <source>WinDivert could not divert loopback traffic (error %1)</source>
+      <translation>WinDivert 无法拦截本机回环流量（错误 %1）</translation>
     </message>
     <message>
       <source>%1 (PID %2) is the proxy server at %3; its connections go directly to prevent a connection loop</source>
@@ -3884,10 +4356,204 @@ Click to show or hide this line</source>
     </message>
   </context>
   <context>
+    <name>TrafficEditor</name>
+    <message>
+      <source>The first line is missing.</source>
+      <translation>缺少第一行。</translation>
+    </message>
+    <message>
+      <source>The request line must read "METHOD target HTTP/1.1".</source>
+      <translation>请求行须为 "方法 目标 HTTP/1.1"。</translation>
+    </message>
+    <message>
+      <source>The status line must read "HTTP/1.1 200 OK".</source>
+      <translation>状态行须为 "HTTP/1.1 200 OK"。</translation>
+    </message>
+    <message>
+      <source>Line %1 is not a header ("Name: value").</source>
+      <translation>第 %1 行不是头部（"名称: 值"）。</translation>
+    </message>
+    <message>
+      <source>Request</source>
+      <translation>请求</translation>
+    </message>
+    <message>
+      <source>Response</source>
+      <translation>响应</translation>
+    </message>
+    <message>
+      <source>WebSocket sent</source>
+      <translation>WebSocket 发送</translation>
+    </message>
+    <message>
+      <source>WebSocket received</source>
+      <translation>WebSocket 接收</translation>
+    </message>
+    <message>
+      <source>there is no script language "%1"</source>
+      <translation>不支持脚本语言 "%1"</translation>
+    </message>
+    <message>
+      <source>Modify rule %1: script error, the message passes unchanged: %2</source>
+      <translation>改包规则 %1：脚本出错，消息原样放行：%2</translation>
+    </message>
+    <message>
+      <source>Not valid JSON: %1 (at byte %2)</source>
+      <translation>不是有效的 JSON：%1（第 %2 字节）</translation>
+    </message>
+    <message>
+      <source>This is not a WinRoute modify rules file.</source>
+      <translation>这不是 WinRoute 的改包规则文件。</translation>
+    </message>
+    <message>
+      <source>The file was written by a newer WinRoute (format version %1).</source>
+      <translation>该文件由更新版本的 WinRoute 生成（格式版本 %1）。</translation>
+    </message>
+    <message>
+      <source>Breakpoint not answered in %1 seconds; the message passes unchanged</source>
+      <translation>断点 %1 秒内未处理，消息已原样放行</translation>
+    </message>
+    <message>
+      <source>"%1" must be a string</source>
+      <translation>"%1" 必须是字符串</translation>
+    </message>
+    <message>
+      <source>"%1" is not valid base64</source>
+      <translation>"%1" 不是有效的 base64</translation>
+    </message>
+    <message>
+      <source>"headers" must be a list of [name, value]</source>
+      <translation>"headers" 必须是 [名称, 值] 的列表</translation>
+    </message>
+    <message>
+      <source>invalid header "%1"</source>
+      <translation>无效的头部 "%1"</translation>
+    </message>
+    <message>
+      <source>"status" must be a number from 100 to 999</source>
+      <translation>"status" 必须是 100 到 999 之间的数字</translation>
+    </message>
+    <message>
+      <source>the result must be an object or null</source>
+      <translation>结果必须是对象或 null</translation>
+    </message>
+    <message>
+      <source>"respond" is for HTTP requests and responses</source>
+      <translation>"respond" 只能用于 HTTP 请求和响应</translation>
+    </message>
+    <message>
+      <source>unknown action "%1"</source>
+      <translation>未知的 action "%1"</translation>
+    </message>
+    <message>
+      <source>"replace" needs a "%1" object</source>
+      <translation>"replace" 需要 "%1" 对象</translation>
+    </message>
+    <message>
+      <source>"method" and "path" must be non-empty and without spaces</source>
+      <translation>"method" 和 "path" 不能为空，且不能含空格</translation>
+    </message>
+    <message>
+      <source>Modify rule %1 script: %2</source>
+      <translation>改包规则 %1 脚本：%2</translation>
+    </message>
+    <message>
+      <source>%1 (line %2)</source>
+      <translation>%1（第 %2 行）</translation>
+    </message>
+    <message>
+      <source>The script does not define handler(event, context).</source>
+      <translation>脚本没有定义 handler(event, context)。</translation>
+    </message>
+    <message>
+      <source>the script ran too long and was stopped</source>
+      <translation>脚本运行超时，已被终止</translation>
+    </message>
+    <message>
+      <source>the result is not JSON: %1</source>
+      <translation>结果不是 JSON：%1</translation>
+    </message>
+    <message>
+      <source>All stages, with the full interface</source>
+      <translation>所有阶段（含完整接口说明）</translation>
+    </message>
+    <message>
+      <source>HTTP: change requests and responses</source>
+      <translation>HTTP：修改请求和响应</translation>
+    </message>
+    <message>
+      <source>HTTP: answer requests without the server (mock)</source>
+      <translation>HTTP：不经服务器直接应答（Mock）</translation>
+    </message>
+    <message>
+      <source>WebSocket: change or drop messages</source>
+      <translation>WebSocket：修改或丢弃消息</translation>
+    </message>
+  </context>
+  <context>
     <name>TrafficGraph</name>
     <message>
       <source>-%1 min</source>
       <translation>-%1 分钟</translation>
+    </message>
+  </context>
+  <context>
+    <name>TrafficStream</name>
+    <message>
+      <source>over %1 MB, passed on unchanged</source>
+      <translation>超过 %1 MB，已原样放行</translation>
+    </message>
+    <message>
+      <source>held at a breakpoint</source>
+      <translation>在断点处挂起</translation>
+    </message>
+    <message>
+      <source>passed on unchanged</source>
+      <translation>已原样放行</translation>
+    </message>
+    <message>
+      <source>modified</source>
+      <translation>已修改</translation>
+    </message>
+    <message>
+      <source>answered with status %1 without the server</source>
+      <translation>未经服务器，直接以状态码 %1 应答</translation>
+    </message>
+    <message>
+      <source>dropped, connection closed</source>
+      <translation>已丢弃，连接已断开</translation>
+    </message>
+    <message>
+      <source>dropped</source>
+      <translation>已丢弃</translation>
+    </message>
+    <message>
+      <source>dropped, answered with status %1</source>
+      <translation>已丢弃，以状态码 %1 应答</translation>
+    </message>
+    <message>
+      <source>replaced with status %1</source>
+      <translation>已替换为状态码 %1</translation>
+    </message>
+    <message>
+      <source>request %1 %2</source>
+      <translation>请求 %1 %2</translation>
+    </message>
+    <message>
+      <source>response %1 to %2 %3</source>
+      <translation>%2 %3 的响应 %1</translation>
+    </message>
+    <message>
+      <source>WebSocket message sent to %1</source>
+      <translation>发往 %1 的 WebSocket 消息</translation>
+    </message>
+    <message>
+      <source>WebSocket message received from %1</source>
+      <translation>从 %1 收到的 WebSocket 消息</translation>
+    </message>
+    <message>
+      <source>%1 - modify rule %2: %3 %4</source>
+      <translation>%1 - 改包规则 %2：%3 %4</translation>
     </message>
   </context>
   <context>

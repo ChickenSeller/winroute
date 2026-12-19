@@ -5,6 +5,7 @@
 #include "NetFilterApi.h"
 
 #include <QHash>
+#include <QMetaObject>
 #include <QList>
 #include <QMutex>
 #include <QPair>
@@ -121,13 +122,26 @@ private:
         QHostAddress localAddr;   // the socket's local endpoint, for the capture
         quint16 localPort = 0;
         QHash<QString, UdpChoice> decisions;   // remoteKey -> what to do with that target
+        int quic = -1;            // its UDP to port 443 is blocked (1) or not (0); -1: not decided
     };
+    // Whether this socket's datagram to port 443 is QUIC the capture blocks.
+    bool blockQuic(ENDPOINT_ID id, const QHostAddress &dst);
+    // Loopback capture (Capture::interceptsLoopback): TCP to 127.0.0.0/8 and
+    // ::1 is then indicated too, and the connections the capture takes go
+    // through the relay, which connects to the same address directly.
+    void setLoopback(bool on);
+    bool interceptLoopback(const QString &appName, const QString &appPath, const QHostAddress &dst, quint16 dport) const;
+    // Replaces the driver's rules with installRules()'s.
+    bool reinstallRules(QString *error);
 
     const NetFilterApi *m_api = nullptr;
     InterceptorContext m_ctx;
     std::atomic<bool> m_running{false};
     std::atomic<bool> m_localDnsAvailable{true};
     quint32 m_selfPid = 0;
+    std::atomic<bool> m_loopback{false};   // loopback TCP is indicated (see setLoopback)
+    QMetaObject::Connection m_loopbackConn;
+    std::mutex m_installMutex;             // serializes reinstallRules()
     quint32 m_selfSession = 0;
 
     mutable QMutex m_rulesMutex;

@@ -537,7 +537,7 @@ void MainWindow::createCentral()
     });
     connect(m_stats, &StatisticsWidget::createRuleRequested, this, &MainWindow::createRuleFor);
     m_tabs->addTab(m_stats, tr("Statistics"));
-    m_captureTab = new CaptureTab(m_engine->capture(), m_engine->certAuthority(), this);
+    m_captureTab = new CaptureTab(m_engine->capture(), m_engine->certAuthority(), m_engine->trafficEditor(), this);
     m_tabs->addTab(m_captureTab, tr("Capture"));
     m_captureTab->setGatewayRunning(m_engine->gateway()->running());
 
