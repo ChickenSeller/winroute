@@ -55,5 +55,5 @@ Firefox 使用独立的证书存储。请在 **根证书...** 中导出证书，
 ## 限制
 
 - 只解密 TCP 上由客户端发起的 TLS；先由服务器发送数据的协议（如 SMTP 的 STARTTLS）不解密。
-- HTTP/2 协商降级为 HTTP/1.1；不解密基于 UDP 的 QUIC（HTTP/3）。
+- HTTP/2 协商降级为 HTTP/1.1；不解密基于 UDP 的 QUIC（HTTP/3）。抓包页的 **阻止 QUIC**（默认开启）会让浏览器改用 TCP。
 - 使用证书固定（certificate pinning）的应用程序将拒绝连接，请通过[抓包过滤](./capture#过滤)将其排除。

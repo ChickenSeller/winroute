@@ -24,6 +24,9 @@ When capture is started for the first time, WinRoute points out that captured da
 | Capture: Proxy gateway | Record connections made by other devices through the [proxy gateway](./gateway). Unavailable while the gateway is off |
 | Decrypt HTTPS | Enable HTTPS decryption separately for this computer and the proxy gateway. See [HTTPS Decryption](./https) |
 | Root Certificate... | Manage the root certificate used for decryption |
+| Loopback (127.0.0.1) | While this computer is captured, also capture its connections to itself (127.0.0.1, ::1), which can then be decrypted and modified too. Only the programs and ports the capture filter takes; with no filter, every program's local connections go through WinRoute, so set one (for example program `node.exe`, port `3000`). Connections to WinRoute itself, to the profile's proxies and to ports nothing listens on are not captured. Off by default |
+| Block QUIC | While decryption or modify is on for this computer, block the captured programs' QUIC (HTTP/3, UDP 443), so browsers fall back to TCP, which can be decrypted. On by default |
+| Modify, Modify Rules..., Breakpoints | Intercept and modify HTTP and WebSocket messages. See [Intercept and Modify](./modify) |
 
 ## Filter
 

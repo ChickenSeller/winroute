@@ -55,5 +55,5 @@ The private key of the root certificate is stored in `%APPDATA%\WinRoute\ca`. An
 ## Limitations
 
 - Only TLS over TCP that the client starts is decrypted; protocols where the server speaks first (such as SMTP with STARTTLS) are not.
-- HTTP/2 is negotiated down to HTTP/1.1; QUIC (HTTP/3, over UDP) is not decrypted.
+- HTTP/2 is negotiated down to HTTP/1.1; QUIC (HTTP/3, over UDP) is not decrypted. **Block QUIC** on the Capture tab (on by default) makes browsers use TCP instead.
 - Applications that use certificate pinning refuse the connection. Exclude them with the [capture filter](./capture#filter).
