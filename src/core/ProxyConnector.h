@@ -77,6 +77,8 @@ private:
     DnsClient *m_dns;
     QString m_iface;
     bool m_resolveTarget = false;
+    QHostAddress m_targetFallback;   // the target's IPv6 address, while an IPv4 one is looked up
+    bool m_sentIPv6 = false;         // the last SOCKS5 request named an IPv6 address
     QString m_boundIface;
     int m_hop = 0;
     int m_connectRetries = 0;   // retries so far of a transient route failure to the proxy

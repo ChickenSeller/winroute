@@ -3143,6 +3143,10 @@ localhost; *.example.com; %ComputerName%; %SimpleHostnames%</translation>
       <translation>プロキシ %1 経由で接続できません - 不正な応答</translation>
     </message>
     <message>
+      <source>Could not connect through proxy %1 - the proxy does not support IPv6 target addresses</source>
+      <translation>プロキシ %1 経由で接続できません - このプロキシは IPv6 の接続先アドレスに対応していません</translation>
+    </message>
+    <message>
       <source>Could not connect through proxy %1 - SOCKS4 does not support IPv6 targets</source>
       <translation>プロキシ %1 経由で接続できません - SOCKS4 は IPv6 の接続先に対応していません</translation>
     </message>

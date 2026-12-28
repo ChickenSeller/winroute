@@ -61,9 +61,19 @@ bool ProxyConnector::hopAcceptsName(int hop) const
 void ProxyConnector::start()
 {
     m_timer.start();
-    // An address already known: the name is not passed on.
-    if (m_resolveTarget && !m_endpoints.last().ip.isNull())
-        m_endpoints.last().host.clear();
+    // An address already known: the name is not passed on. But many proxies
+    // cannot reach IPv6 targets (SOCKS5 reply 8, "address type not
+    // supported"), so for an IPv6 address whose name is known the name is
+    // looked up here, and an IPv4 address of it preferred (resolveNext).
+    if (m_resolveTarget && !m_endpoints.last().ip.isNull()) {
+        Endpoint &t = m_endpoints.last();
+        if (util::normalize(t.ip).protocol() == QAbstractSocket::IPv6Protocol && !t.host.isEmpty() && m_dns) {
+            m_targetFallback = t.ip;   // kept if the name cannot be looked up
+            t.ip = QHostAddress();
+        }
+        else
+            t.host.clear();
+    }
     resolveNext(0);
 }
 
@@ -94,11 +104,27 @@ void ProxyConnector::resolveNext(int index)
         m_dns->resolve(host, [self, index, host, dropName](const QList<QHostAddress> &addrs, const QString &err) {
             if (!self || self->m_finished)
                 return;
+            if (addrs.isEmpty() && dropName && !self->m_targetFallback.isNull()) {
+                self->m_endpoints[index].ip = self->m_targetFallback;
+                self->m_endpoints[index].host.clear();
+                self->resolveNext(index + 1);
+                return;
+            }
             if (addrs.isEmpty()) {
                 self->fail(QCoreApplication::translate("ProxyConnector", "Could not resolve %1 - %2").arg(host, err));
                 return;
             }
             QHostAddress pick = addrs.first();
+            // The target's address for the last proxy: IPv4 when there is
+            // one, which every proxy can reach (see start()).
+            if (dropName) {
+                for (const QHostAddress &a : addrs) {
+                    if (util::normalize(a).protocol() == QAbstractSocket::IPv4Protocol) {
+                        pick = a;
+                        break;
+                    }
+                }
+            }
             // The first connection leaves through a chosen adapter: use an
             // address of a protocol that adapter has, when there is one.
             if (index == 0 && !self->m_iface.isEmpty()) {
@@ -311,6 +337,7 @@ void ProxyConnector::sendSocks5Connect()
     const Endpoint e = nextEndpoint();
     QByteArray r("\x05\x01\x00", 3);
     const bool useName = !e.host.isEmpty() && (e.ip.isNull() || p.useHostname);
+    m_sentIPv6 = !useName && util::normalize(e.ip).protocol() == QAbstractSocket::IPv6Protocol;
     if (useName) {
         const QByteArray h = QUrl::toAce(e.host).left(255);
         r.append('\x03');
@@ -399,6 +426,11 @@ bool ProxyConnector::handleSocks5()
             len = 4 + 1 + quint8(m_buf[4]) + 2;
         else {
             fail(QCoreApplication::translate("ProxyConnector", "Could not connect through proxy %1 - malformed reply").arg(name));
+            return false;
+        }
+        if (rep == 8 && m_sentIPv6) {
+            fail(QCoreApplication::translate("ProxyConnector", "Could not connect through proxy %1 - the proxy does not support IPv6 target addresses")
+                     .arg(name));
             return false;
         }
         if (rep != 0) {

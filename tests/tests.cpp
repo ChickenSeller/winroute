@@ -4,6 +4,7 @@
 #include "core/Capture.h"
 #include "core/ProcessInfo.h"
 #include "core/CertAuthority.h"
+#include "core/DnsClient.h"
 #include "core/DnsMessage.h"
 #include "core/IpBlacklist.h"
 #include "core/IpBlocker.h"
@@ -900,10 +901,11 @@ static ProxyServer proxyFor(const TestProxy &p, ProxyType type, const QString &u
 }
 
 // Runs a tunnel and checks that an echo round-trip works; returns the error, if any.
-static QString runTunnel(const QList<ProxyServer> &hops, const Endpoint &target, bool resolveLocally = false)
+static QString runTunnel(const QList<ProxyServer> &hops, const Endpoint &target, bool resolveLocally = false,
+                         DnsClient *dns = nullptr)
 {
     QTcpSocket sock;
-    ProxyConnector conn(&sock, hops, target, nullptr, 5000);
+    ProxyConnector conn(&sock, hops, target, dns, 5000);
     conn.setResolveTargetLocally(resolveLocally);
     QString error;
     bool done = false, ok = false;
@@ -951,6 +953,21 @@ static void testProxies()
     socks5.requests.clear();
     CHECK((e = runTunnel({proxyFor(socks5, ProxyType::Socks5)}, byName, true)).isEmpty());
     CHECK(socks5.requests.size() == 1 && !socks5.requests[0].contains("echo.test"));
+    // ... but for an IPv6 address an IPv4 one of the name, which proxies that
+    // cannot reach IPv6 targets (SOCKS5 reply 8) still take. ("127.0.0.1" as
+    // the name, which the resolver answers without asking a server.)
+    {
+        DnsClient dns;
+        socks5.requests.clear();
+        const Endpoint v6{"127.0.0.1", QHostAddress(QHostAddress::LocalHostIPv6), echo.serverPort()};
+        CHECK((e = runTunnel({proxyFor(socks5, ProxyType::Socks5)}, v6, true, &dns)).isEmpty());
+        CHECK(socks5.requests == QStringList{QString("127.0.0.1:%1").arg(echo.serverPort())});
+        // The name cannot be looked up: the IPv6 address goes, as before.
+        socks5.requests.clear();
+        const Endpoint unresolvable{"echo.test", QHostAddress(QHostAddress::LocalHostIPv6), echo.serverPort()};
+        runTunnel({proxyFor(socks5, ProxyType::Socks5)}, unresolvable, true, &dns);
+        CHECK(socks5.requests.size() == 1 && socks5.requests[0].contains("::1"));
+    }
     CHECK((e = runTunnel({proxyFor(socks5auth, ProxyType::Socks5, "bob", "secret")}, byIp)).isEmpty());
     e = runTunnel({proxyFor(socks5auth, ProxyType::Socks5, "bob", "wrong")}, byIp);
     CHECK(e.contains("authentication failed"));

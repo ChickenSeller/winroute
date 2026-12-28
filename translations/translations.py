@@ -755,6 +755,7 @@ T = {
     "Could not connect to %1 - %2": ("无法连接到 %1 - %2", "%1 に接続できません - %2"),
     "Could not connect to proxy %1 - %2": ("无法连接到代理 %1 - %2", "プロキシ %1 に接続できません - %2"),
     "Could not connect through proxy %1 - %2": ("无法通过代理 %1 连接 - %2", "プロキシ %1 経由で接続できません - %2"),
+    "Could not connect through proxy %1 - the proxy does not support IPv6 target addresses": ("无法通过代理 %1 连接 - 该代理不支持 IPv6 目标地址", "プロキシ %1 経由で接続できません - このプロキシは IPv6 の接続先アドレスに対応していません"),
     "Connected to proxy %1 through the chain": ("已通过代理链连接到代理 %1", "チェーン経由でプロキシ %1 に接続しました"),
     "general SOCKS server failure": ("SOCKS 服务器一般性故障", "SOCKS サーバーの一般的な障害"),
     "connection not allowed by ruleset": ("规则集不允许此连接", "ルールセットにより接続が許可されていません"),

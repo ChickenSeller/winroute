@@ -3143,6 +3143,10 @@ localhost; *.example.com; %ComputerName%; %SimpleHostnames%</translation>
       <translation>无法通过代理 %1 连接 - 应答格式错误</translation>
     </message>
     <message>
+      <source>Could not connect through proxy %1 - the proxy does not support IPv6 target addresses</source>
+      <translation>无法通过代理 %1 连接 - 该代理不支持 IPv6 目标地址</translation>
+    </message>
+    <message>
       <source>Could not connect through proxy %1 - SOCKS4 does not support IPv6 targets</source>
       <translation>无法通过代理 %1 连接 - SOCKS4 不支持 IPv6 目标</translation>
     </message>
