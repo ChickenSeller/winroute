@@ -10,6 +10,7 @@
 #include "Logger.h"
 #include "LoopGuard.h"
 #include "ProcessInfo.h"
+#include "ProxyConnector.h"
 #include "Relay.h"
 #include "Utils.h"
 #include "WinDivertApi.h"
@@ -543,6 +544,18 @@ void WinDivertInterceptor::decide(Conn &c, const QHostAddress &dst, quint16 dpor
                 lock.unlock();
                 c.state = State::Passthrough;
                 logNormal(QCoreApplication::translate("Interceptor", "%1 - %2 is a proxy server; connecting directly to prevent a connection loop").arg(c.appName, target));
+                return;
+            }
+        }
+        // An IPv6 address with no host name, for a proxy that refuses IPv6:
+        // refused here, so the program falls back to IPv4.
+        {
+            QString proxy;
+            if (!fake && host.isEmpty() && util::normalize(dst).protocol() == QAbstractSocket::IPv6Protocol
+                && ProxyConnector::actionRefusesIPv6(engine->profile(), match.action, &proxy)) {
+                c.state = State::Blocked;
+                logNormal(QCoreApplication::translate("Interceptor", "%1 - %2 refused: proxy %3 does not support IPv6 target addresses, so the program can use IPv4")
+                              .arg(c.appName, target, proxy));
                 return;
             }
         }

@@ -1442,6 +1442,10 @@ Continue?</source>
       <translation>%1 - %2 是代理服务器，为防止连接环路改为直接连接</translation>
     </message>
     <message>
+      <source>%1 - %2 refused: proxy %3 does not support IPv6 target addresses, so the program can use IPv4</source>
+      <translation>%1 - %2 已拒绝：代理 %3 不支持 IPv6 目标地址，让程序改用 IPv4</translation>
+    </message>
+    <message>
       <source>%1 - %2 error : IPv6 relay is not available, connecting directly</source>
       <translation>%1 - %2 错误：IPv6 中继不可用，改为直接连接</translation>
     </message>

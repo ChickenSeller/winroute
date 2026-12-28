@@ -32,6 +32,18 @@ public:
     // adapter has no address of the needed protocol, the connection is made
     // normally, through the adapter the system's routes choose.
     void setInterface(const QString &id) { m_iface = id; }
+
+    // Proxies seen to refuse IPv6 target addresses (SOCKS5 reply 8), kept in
+    // memory until the profile changes. Thread-safe. The interceptors then
+    // refuse an IPv6 connection with no known host name that would leave
+    // through such a proxy, so the program sees it fail at once and uses
+    // IPv4, rather than one the relay accepted and then closed.
+    static bool refusesIPv6(const ProxyServer &proxy);
+    static void forgetIPv6Refusals();
+    // Whether every proxy a rule's action could end with refuses IPv6 (a
+    // chain's last proxy; any member of a redundancy or load-balancing
+    // chain, which have no direct fallback). *proxy names one of them.
+    static bool actionRefusesIPv6(const Profile &profile, const RuleAction &action, QString *proxy = nullptr);
     // Resolve the target's name on this computer and give the last proxy its
     // address, never the name (a rule set to resolve names locally).
     void setResolveTargetLocally(bool on) { m_resolveTarget = on; }

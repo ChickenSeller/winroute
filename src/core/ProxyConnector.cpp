@@ -5,6 +5,8 @@
 #include "Utils.h"
 
 #include <QCoreApplication>
+#include <QMutex>
+#include <QSet>
 #include <QTcpSocket>
 #include <QUrl>
 #include <QtEndian>
@@ -41,6 +43,60 @@ ProxyConnector::ProxyConnector(QTcpSocket *socket, const QList<ProxyServer> &hop
         else
             fail(QCoreApplication::translate("ProxyConnector", "Could not connect through proxy %1 - proxy handshake timeout").arg(proxyName(m_hop)));
     });
+}
+
+static QMutex g_ipv6Mutex;
+static QSet<QString> g_ipv6Refused;   // "address:port", lower case
+
+static QString proxyKey(const ProxyServer &p)
+{
+    return QStringLiteral("%1:%2").arg(p.address.toLower()).arg(p.port);
+}
+
+bool ProxyConnector::refusesIPv6(const ProxyServer &proxy)
+{
+    QMutexLocker lock(&g_ipv6Mutex);
+    return g_ipv6Refused.contains(proxyKey(proxy));
+}
+
+void ProxyConnector::forgetIPv6Refusals()
+{
+    QMutexLocker lock(&g_ipv6Mutex);
+    g_ipv6Refused.clear();
+}
+
+static void noteIPv6Refused(const ProxyServer &proxy)
+{
+    QMutexLocker lock(&g_ipv6Mutex);
+    g_ipv6Refused.insert(proxyKey(proxy));
+}
+
+bool ProxyConnector::actionRefusesIPv6(const Profile &profile, const RuleAction &action, QString *proxy)
+{
+    QList<const ProxyServer *> ends;
+    if (action.type == ActionType::Proxy) {
+        ends << profile.proxyById(action.id);
+    } else if (action.type == ActionType::Chain) {
+        const ProxyChain *chain = profile.chainById(action.id);
+        if (!chain || (chain->type == ChainType::Redundancy && chain->redundancyDirectFallback))
+            return false;
+        for (const ChainMember &m : chain->members) {
+            if (!m.enabled)
+                continue;
+            if (chain->type == ChainType::Simple)
+                ends = {profile.proxyById(m.proxyId)};   // the last one
+            else
+                ends << profile.proxyById(m.proxyId);
+        }
+    }
+    if (ends.isEmpty())
+        return false;
+    for (const ProxyServer *p : ends)
+        if (!p || !refusesIPv6(*p))
+            return false;
+    if (proxy)
+        *proxy = QStringLiteral("%1:%2").arg(ends.first()->address).arg(ends.first()->port);
+    return true;
 }
 
 QString ProxyConnector::proxyName(int hop) const
@@ -429,6 +485,7 @@ bool ProxyConnector::handleSocks5()
             return false;
         }
         if (rep == 8 && m_sentIPv6) {
+            noteIPv6Refused(m_hops[m_hop]);
             fail(QCoreApplication::translate("ProxyConnector", "Could not connect through proxy %1 - the proxy does not support IPv6 target addresses")
                      .arg(name));
             return false;

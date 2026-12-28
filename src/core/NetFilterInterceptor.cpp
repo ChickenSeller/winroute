@@ -7,6 +7,7 @@
 #include "Logger.h"
 #include "LoopGuard.h"
 #include "ProcessInfo.h"
+#include "ProxyConnector.h"
 #include "Relay.h"
 #include "Utils.h"
 
@@ -897,6 +898,16 @@ void NetFilterInterceptor::onTcpConnectRequest(ENDPOINT_ID id, PNF_TCP_CONN_INFO
                               .arg(pinfo.name, target));
                 return;
             }
+        }
+        // An IPv6 address with no host name, for a proxy that refuses IPv6:
+        // refused here, so the program falls back to IPv4 at once.
+        QString proxy;
+        if (!fake && host.isEmpty() && util::normalize(dst).protocol() == QAbstractSocket::IPv6Protocol
+            && ProxyConnector::actionRefusesIPv6(engine->profile(), match.action, &proxy)) {
+            ci->filteringFlag = NF_BLOCK;
+            logNormal(QCoreApplication::translate("Interceptor", "%1 - %2 refused: proxy %3 does not support IPv6 target addresses, so the program can use IPv4")
+                          .arg(pinfo.name, target, proxy));
+            return;
         }
         break;
     }

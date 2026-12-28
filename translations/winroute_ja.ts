@@ -1442,6 +1442,10 @@ Continue?</source>
       <translation>%1 - %2 はプロキシサーバーです。接続ループを防ぐため直接接続します</translation>
     </message>
     <message>
+      <source>%1 - %2 refused: proxy %3 does not support IPv6 target addresses, so the program can use IPv4</source>
+      <translation>%1 - %2 を拒否：プロキシ %3 は IPv6 の接続先アドレスに対応していないため、プログラムに IPv4 を使わせます</translation>
+    </message>
+    <message>
       <source>%1 - %2 error : IPv6 relay is not available, connecting directly</source>
       <translation>%1 - %2 エラー：IPv6 リレーを利用できないため直接接続します</translation>
     </message>

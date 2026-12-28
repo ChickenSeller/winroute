@@ -1,4 +1,5 @@
 #include "Engine.h"
+#include "ProxyConnector.h"
 #include "DnsClient.h"
 #include "Relay.h"
 #include "Logger.h"
@@ -128,6 +129,7 @@ void Engine::stop()
 void Engine::setProfile(const Profile &profile)
 {
     m_rules = std::make_shared<const RuleEngine>(profile);
+    ProxyConnector::forgetIPv6Refusals();   // proxies may have changed
     m_relay->setRules(m_rules);
     m_interceptor->setRules(m_rules);
     m_gateway->setRules(m_rules);

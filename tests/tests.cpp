@@ -968,6 +968,49 @@ static void testProxies()
         runTunnel({proxyFor(socks5, ProxyType::Socks5)}, unresolvable, true, &dns);
         CHECK(socks5.requests.size() == 1 && socks5.requests[0].contains("::1"));
     }
+    // A proxy that refuses IPv6 targets (reply 8) is remembered, and rules
+    // that can only end with it refuse IPv6 connections with no name.
+    {
+        QTcpServer noV6;
+        CHECK(noV6.listen(QHostAddress::LocalHost));
+        QObject::connect(&noV6, &QTcpServer::newConnection, [&] {
+            QTcpSocket *c = noV6.nextPendingConnection();
+            auto *stage = new int(0);
+            QObject::connect(c, &QTcpSocket::readyRead, c, [c, stage] {
+                c->readAll();
+                c->write(*stage == 0 ? QByteArray("\x05\x00", 2) : QByteArray("\x05\x08\x00\x01\x00\x00\x00\x00\x00\x00", 10));
+                ++*stage;
+            });
+            QObject::connect(c, &QTcpSocket::disconnected, c, [c, stage] { delete stage; c->deleteLater(); });
+        });
+        ProxyServer bad;
+        bad.id = 1;
+        bad.type = ProxyType::Socks5;
+        bad.address = "127.0.0.1";
+        bad.port = noV6.serverPort();
+        ProxyServer good = proxyFor(socks5, ProxyType::Socks5);
+        good.id = 2;
+        Profile prof;
+        prof.proxies = {bad, good};
+        ProxyChain simple{10, "simple", ChainType::Simple, {{2, true}, {1, true}}};
+        ProxyChain redundant{11, "redundant", ChainType::Redundancy, {{1, true}, {2, true}}};
+        prof.chains = {simple, redundant};
+        const RuleAction viaBad{ActionType::Proxy, 1}, viaSimple{ActionType::Chain, 10}, viaRedundant{ActionType::Chain, 11};
+
+        ProxyConnector::forgetIPv6Refusals();
+        CHECK(!ProxyConnector::actionRefusesIPv6(prof, viaBad));
+        const Endpoint v6only{{}, QHostAddress("2001:db8::1"), 443};
+        e = runTunnel({bad}, v6only);
+        CHECK(e.contains("does not support IPv6"));
+        CHECK(ProxyConnector::refusesIPv6(bad) && !ProxyConnector::refusesIPv6(good));
+        QString which;
+        CHECK(ProxyConnector::actionRefusesIPv6(prof, viaBad, &which) && which == QString("127.0.0.1:%1").arg(bad.port));
+        CHECK(ProxyConnector::actionRefusesIPv6(prof, viaSimple));     // ends with the bad one
+        CHECK(!ProxyConnector::actionRefusesIPv6(prof, viaRedundant)); // may use the good one
+        CHECK(!ProxyConnector::actionRefusesIPv6(prof, RuleAction{}));  // Direct
+        ProxyConnector::forgetIPv6Refusals();
+        CHECK(!ProxyConnector::refusesIPv6(bad));
+    }
     CHECK((e = runTunnel({proxyFor(socks5auth, ProxyType::Socks5, "bob", "secret")}, byIp)).isEmpty());
     e = runTunnel({proxyFor(socks5auth, ProxyType::Socks5, "bob", "wrong")}, byIp);
     CHECK(e.contains("authentication failed"));
