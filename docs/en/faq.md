@@ -27,6 +27,13 @@ Make sure that [Connection Loop Detection](./advanced#connection-loop-detection)
 
 Select [Use target hostname in proxy request if available](./proxies#advanced-settings) in the proxy's **Advanced...** settings, or enable [Resolve hostnames through proxy](./dns#resolve-hostnames-through-proxy). You can also choose **Through a proxy** in that rule's [Host name resolution](./rules#host-name-resolution) only.
 
+## The log says "the proxy does not support IPv6 target addresses"
+
+Some proxies can only reach IPv4 targets and answer an IPv6 address with SOCKS5 reply 8. When both this computer and the target have IPv6, a program may connect over IPv6, and WinRoute then passes that IPv6 address to the proxy.
+
+- When the target's host name is known, WinRoute sends the name, or, with names resolved on this computer, an IPv4 address of it.
+- When it is not known (for example, a program that gets addresses without the system's DNS), WinRoute remembers that the proxy does not support IPv6. Such IPv6 connections through it are then refused at once, the program falls back to IPv4, and the log says "refused". This is forgotten when the profile changes or WinRoute restarts.
+
 ## Browsers report a certificate error after HTTPS decryption is enabled
 
 The device does not trust the WinRoute root certificate. On this computer, click **Install** in **Root Certificate...**; for Firefox and other devices, export the certificate and import it manually. If one application keeps reporting errors, it may use certificate pinning; exclude it with the capture filter. See [HTTPS Decryption](./https).
