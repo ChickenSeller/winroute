@@ -114,7 +114,7 @@ A name is resolved before it reaches the application, so resolution can only be 
 | --- | --- |
 | As set in Name Resolution (default) | Follow the profile's Name Resolution setting |
 | Through a proxy | The proxy chosen under **Resolve through** resolves host names, regardless of the profile's switch and domain list |
-| On this computer | Host names are resolved on this computer; through a proxy, the IP address is sent to the proxy server |
+| On this computer | Host names are resolved on this computer; through a proxy, the IP address is sent to the proxy server. For an IPv6 target whose host name is known, an IPv4 address of it is sent when there is one, as many proxies cannot reach IPv6 targets |
 
 **Resolve through** (with **Through a proxy**):
 
