@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QNetworkProxy>
+#include <QNetworkRequest>
 #include <QObject>
 #include <QPointer>
 #include <QUrl>
@@ -67,6 +68,8 @@ signals:
     void quitRequested();
 
 private:
+    // GET through m_network, safe from fake DNS addresses (see the .cpp).
+    QNetworkReply *get(QNetworkRequest request);
     struct Release {
         QVersionNumber version;
         QUrl url;

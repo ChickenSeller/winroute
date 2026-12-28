@@ -972,6 +972,8 @@ bool NetFilterInterceptor::shouldFakeResolve(const RuleEngine &engine, const QSt
     const QString lower = name.toLower();
     if (lower.endsWith(".arpa") || lower == "localhost" || lower.endsWith(".localhost"))
         return false;
+    if (FakeDns::isExempt(lower))   // WinRoute itself connects to it directly
+        return false;
     {
         QMutexLocker lock(&m_rulesMutex);
         if (m_proxyHosts.contains(lower))

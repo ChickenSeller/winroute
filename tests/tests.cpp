@@ -709,6 +709,12 @@ static void testDns()
     CHECK(fake.hostnameFor(a) == "example.com");
     CHECK(fake.addressFor("other.com") != a);
     CHECK(!FakeDns::isFake(QHostAddress("8.8.8.8")));
+    // Names WinRoute connects to itself are not faked for a while.
+    CHECK(!FakeDns::isExempt("updates.example.test"));
+    FakeDns::exemptForSelf("Updates.Example.Test");
+    CHECK(FakeDns::isExempt("updates.example.test") && !FakeDns::isExempt("other.example.test"));
+    FakeDns::exemptForSelf("expired.example.test", -1);
+    CHECK(!FakeDns::isExempt("expired.example.test"));
     CHECK(FakeDns::isFake(QHostAddress("198.19.255.1")));
 }
 

@@ -1,4 +1,5 @@
 #include "Updater.h"
+#include "core/FakeDns.h"
 #include "UsageStats.h"
 #include "core/Utils.h"
 
@@ -84,16 +85,36 @@ void Updater::checkNow(const QNetworkProxy &proxy)
     requestManifest(true);
 }
 
+QNetworkReply *Updater::get(QNetworkRequest request)
+{
+    // While names are resolved through a proxy, Windows would answer our own
+    // lookups with a fake address that only redirected connections can use,
+    // and ours are not redirected: each host is exempted first, redirects
+    // included, which are followed by hand for that (never from HTTPS to
+    // HTTP, as NoLessSafeRedirectPolicy).
+    request.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::UserVerifiedRedirectPolicy);
+    FakeDns::exemptForSelf(request.url().host());
+    QNetworkReply *reply = m_network->get(request);
+    connect(reply, &QNetworkReply::redirected, reply, [reply](const QUrl &url) {
+        if (reply->url().scheme() == QLatin1String("https") && url.scheme() != QLatin1String("https")) {
+            reply->abort();
+            return;
+        }
+        FakeDns::exemptForSelf(url.host());
+        emit reply->redirectAllowed();
+    });
+    return reply;
+}
+
 void Updater::requestManifest(bool interactive)
 {
     // The check uses the connection chosen for it: a proxy for a manual check,
     // or for an automatic one when "check through a proxy" is on, else direct.
     m_network->setProxy(m_proxy);
     QNetworkRequest request{QUrl(QStringLiteral(WINROUTE_UPDATE_URL))};
-    request.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::NoLessSafeRedirectPolicy);
     request.setAttribute(QNetworkRequest::CacheLoadControlAttribute, QNetworkRequest::AlwaysNetwork);
     request.setTransferTimeout(30000);
-    QNetworkReply *reply = m_network->get(request);
+    QNetworkReply *reply = get(request);
     connect(reply, &QNetworkReply::finished, this, [this, reply, interactive] { onManifest(reply, interactive); });
 }
 
@@ -192,9 +213,8 @@ void Updater::download(const Release &release, bool interactive)
     // Download over the same connection the check used.
     m_network->setProxy(m_proxy);
     QNetworkRequest request(release.url);
-    request.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::NoLessSafeRedirectPolicy);
     request.setTransferTimeout(60000);
-    QNetworkReply *reply = m_network->get(request);
+    QNetworkReply *reply = get(request);
     connect(reply, &QNetworkReply::readyRead, this, [this, reply] { m_file->write(reply->readAll()); });
     connect(reply, &QNetworkReply::finished, this, [this, release, reply, interactive] {
         onDownloaded(release, reply, interactive);

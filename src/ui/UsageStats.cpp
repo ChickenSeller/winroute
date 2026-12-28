@@ -1,4 +1,5 @@
 #include "UsageStats.h"
+#include "core/FakeDns.h"
 #include "core/Utils.h"
 
 #include <QCoreApplication>
@@ -85,6 +86,8 @@ void send(const QList<QStringList> &events)
     request.setHeader(QNetworkRequest::ContentTypeHeader, QStringLiteral("application/json"));
     request.setHeader(QNetworkRequest::UserAgentHeader, userAgent());
     request.setTransferTimeout(30000);
+    // Not a fake address from "resolve through proxy": we connect directly.
+    FakeDns::exemptForSelf(request.url().host());
     QNetworkReply *reply =
         network->post(request, QJsonDocument(QJsonObject{{QStringLiteral("requests"), requests}}).toJson(QJsonDocument::Compact));
     QObject::connect(reply, &QNetworkReply::finished, reply, &QObject::deleteLater);

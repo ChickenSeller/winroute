@@ -15,6 +15,16 @@ public:
     static bool isFake(const QHostAddress &addr);
     void clear();
 
+    // Names WinRoute itself is about to connect to directly (update check,
+    // statistics). Windows' DNS client looks them up on our behalf, which the
+    // interceptors cannot tell from another program's lookup, and our own
+    // connections are never redirected (the driver leaves a local proxy's own
+    // connections alone), so a fake address would lead nowhere. Such a name
+    // is not faked for `ms`, and is dropped from the Windows DNS cache now.
+    // Thread-safe.
+    static void exemptForSelf(const QString &hostname, int ms = 30000);
+    static bool isExempt(const QString &hostname);
+
 private:
     mutable QMutex m_mutex;
     QHash<QString, quint32> m_byName;
